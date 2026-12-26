@@ -1,4 +1,4 @@
-package app.chess.floating;
+package app.windows.floating;
 
 import android.annotation.SuppressLint;
 import android.app.ActivityOptions;
@@ -29,10 +29,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Список под кружком: шахматы и все установленные приложения. Приложение открывается в отдельном окне. */
+/** Список всех установленных приложений. Приложение открывается в отдельном окне. */
 @SuppressLint("ViewConstructor")
 class AppMenu extends LinearLayout {
-    interface Host { void chess(); void closeMenu(); }
+    interface Host { void closeMenu(); }
 
     private static class App { ComponentName name; String label; Drawable icon; }
     private static final int FREEFORM = 5;   // WindowConfiguration.WINDOWING_MODE_FREEFORM
@@ -49,21 +49,22 @@ class AppMenu extends LinearLayout {
         setOrientation(VERTICAL);
         setPadding(dp(10), dp(10), dp(10), dp(10));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xF02C0713); bg.setCornerRadius(dp(16));
+        bg.setColor(0xF00A2239); bg.setCornerRadius(dp(16));
         setBackground(bg);
 
         LinearLayout top = new LinearLayout(c);
-        TextView chess = button("Шахматы", 0xFFFFD166, 0xFF2C0713), close = button("✕", 0xFF4A1525, 0xFFFBE9D7);
-        chess.setOnClickListener(v -> host.chess());
+        top.setBaselineAligned(false);
+        TextView title = new TextView(c), close = button("✕", 0xFF1B4B74, 0xFFFFFFFF);
+        title.setText("Открыть в окне"); title.setTextColor(0xFFFFFFFF); title.setTextSize(20); title.setGravity(Gravity.CENTER_VERTICAL); title.setPadding(dp(4), 0, 0, 0);
         close.setContentDescription("Закрыть список");
         close.setOnClickListener(v -> host.closeMenu());
-        top.addView(chess, new LayoutParams(0, dp(48), 1));
+        top.addView(title, new LayoutParams(0, dp(48), 1));
         LayoutParams side = new LayoutParams(dp(48), dp(48)); side.leftMargin = dp(8);
         top.addView(close, side);
         addView(top, new LayoutParams(-1, -2));
 
         note = new TextView(c);
-        note.setTextColor(0xFFFFD9D5); note.setTextSize(14); note.setPadding(dp(4), dp(8), dp(4), dp(4));
+        note.setTextColor(0xFFCFE6F7); note.setTextSize(14); note.setPadding(dp(4), dp(8), dp(4), dp(4));
         note.setText("Загружаю приложения…");
         addView(note, new LayoutParams(-1, -2));
 
@@ -102,7 +103,7 @@ class AppMenu extends LinearLayout {
     private List<String> recent() { return new ArrayList<>(Arrays.asList(prefs.getString("recent", "").split("\n"))); }
 
     private void hint() {
-        if (windowsAllowed(getContext())) { note.setText("Откроется в отдельном окне"); return; }
+        if (windowsAllowed(getContext())) { note.setVisibility(GONE); return; }
         note.setText("Окна выключены в телефоне, приложения откроются на весь экран. Нажмите здесь, чтобы включить.");
         note.setOnClickListener(v -> { host.closeMenu(); getContext().startActivity(new Intent(getContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); });
     }
@@ -160,7 +161,7 @@ class AppMenu extends LinearLayout {
                 cell.setOrientation(VERTICAL); cell.setGravity(Gravity.CENTER_HORIZONTAL); cell.setPadding(dp(2), dp(6), dp(2), dp(6));
                 cell.addView(new ImageView(getContext()), new LayoutParams(dp(44), dp(44)));
                 TextView t = new TextView(getContext());
-                t.setTextColor(0xFFFBE9D7); t.setTextSize(12); t.setGravity(Gravity.CENTER); t.setLines(2); t.setEllipsize(TextUtils.TruncateAt.END);
+                t.setTextColor(0xFFFFFFFF); t.setTextSize(12); t.setGravity(Gravity.CENTER); t.setLines(2); t.setEllipsize(TextUtils.TruncateAt.END);
                 cell.addView(t, new LayoutParams(-1, -2));
             }
             App a = apps.get(i);

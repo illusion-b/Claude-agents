@@ -1,4 +1,4 @@
-package app.chess.floating;
+package app.windows.floating;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -33,7 +33,7 @@ class EdgeHandle extends View {
 
     @Override protected void onDraw(Canvas c) {
         float d = getResources().getDisplayMetrics().density, w = 4 * d, x0 = left ? 2 * d : getWidth() - w - 2 * d;
-        paint.setColor(0x99FFD166);
+        paint.setColor(0x998FD3FF);
         c.drawRoundRect(x0, 0, x0 + w, getHeight(), w, w, paint);
     }
 
@@ -47,13 +47,19 @@ class EdgeHandle extends View {
         float dx = e.getRawX() - x, dy = e.getRawY() - y;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: x = e.getRawX(); y = e.getRawY(); mode = 0; break;
-            case MotionEvent.ACTION_MOVE:
-                if (mode == 0 && (left ? dx : -dx) > slop && Math.abs(dx) > Math.abs(dy)) { mode = 2; host.swipe(left); }
-                else if (mode == 0 && Math.abs(dy) > slop * 2 && Math.abs(dy) > Math.abs(dx)) mode = 1;
-                if (mode == 1) host.shift(Math.round(dy), false);
+            case MotionEvent.ACTION_MOVE: move(dx, dy); break;
+            case MotionEvent.ACTION_UP:   // под нагрузкой промежуточных движений может не быть вовсе
+                move(dx, dy);
+                if (mode == 1) host.shift(Math.round(dy), true);
                 break;
-            case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL: if (mode == 1) host.shift(Math.round(dy), true);
+            case MotionEvent.ACTION_CANCEL: if (mode == 1) host.shift(Math.round(dy), true);
         }
         return true;
+    }
+
+    private void move(float dx, float dy) {
+        if (mode == 0 && (left ? dx : -dx) > slop && Math.abs(dx) > Math.abs(dy)) { mode = 2; host.swipe(left); }
+        else if (mode == 0 && Math.abs(dy) > slop * 2 && Math.abs(dy) > Math.abs(dx)) mode = 1;
+        if (mode == 1) host.shift(Math.round(dy), false);
     }
 }
