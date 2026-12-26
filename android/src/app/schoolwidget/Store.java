@@ -126,10 +126,10 @@ final class Store {
         save(all);
     }
 
-    /** The day picked with the widget's arrows holds only until midnight. */
+    /** The widget shows today. A day picked with its arrows holds only until midnight. */
     int offset(java.util.Calendar now) {
         if (Plan.key(now).equals(prefs.getString("pickedOn", ""))) return prefs.getInt("offset", 0);
-        return Plan.defaultOffset(now, week());
+        return 0;
     }
 
     void move(java.util.Calendar now, int by) {

@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
 
     private void buildTaskForm() {
         final Button date = new Button(this);
-        date.setText("На " + DiaryWidget.title(due, -1));
+        date.setText("На " + DiaryWidget.date("EE, d MMM", due));
         page.addView(date);
         final AutoCompleteTextView subject = new AutoCompleteTextView(this);
         subject.setHint("Предмет");
@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
                 new DatePickerDialog(MainActivity.this, new DatePickerDialog.OnDateSetListener() {
                     @Override public void onDateSet(DatePicker p, int y, int m, int d) {
                         due.set(y, m, d);
-                        date.setText("На " + DiaryWidget.title(due, -1));
+                        date.setText("На " + DiaryWidget.date("EE, d MMM", due));
                     }
                 }, due.get(Calendar.YEAR), due.get(Calendar.MONTH), due.get(Calendar.DAY_OF_MONTH)).show();
             }

@@ -1,5 +1,6 @@
 package app.schoolwidget;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -16,6 +17,7 @@ import java.util.Locale;
 public class DiaryWidget extends AppWidgetProvider {
     static final String MOVE = "app.schoolwidget.MOVE";
     static final String TOGGLE = "app.schoolwidget.TOGGLE";
+    static final String NEW_DAY = "app.schoolwidget.NEW_DAY";
     private static final int IMMUTABLE = 1 << 26;
     private static final int MUTABLE = 1 << 25;
 
@@ -27,6 +29,9 @@ public class DiaryWidget extends AppWidgetProvider {
             long id = i.getLongExtra("id", 0);
             if (id != 0) new Store(c).toggle(id);
             refresh(c);
+        } else if (NEW_DAY.equals(i.getAction()) || Intent.ACTION_TIME_CHANGED.equals(i.getAction())
+                || Intent.ACTION_TIMEZONE_CHANGED.equals(i.getAction())) {
+            refresh(c);
         } else {
             super.onReceive(c, i);
         }
@@ -35,6 +40,7 @@ public class DiaryWidget extends AppWidgetProvider {
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         for (int id : ids) m.updateAppWidget(id, build(c, id));
         m.notifyAppWidgetViewDataChanged(ids, R.id.rows);
+        if (ids.length > 0) wakeAtMidnight(c);
     }
 
     static void refresh(Context c) {
@@ -42,6 +48,18 @@ public class DiaryWidget extends AppWidgetProvider {
         int[] ids = m.getAppWidgetIds(new ComponentName(c, DiaryWidget.class));
         for (int id : ids) m.updateAppWidget(id, build(c, id));
         m.notifyAppWidgetViewDataChanged(ids, R.id.rows);
+        if (ids.length > 0) wakeAtMidnight(c);
+    }
+
+    /** Does not wake a sleeping phone: the alarm then comes as soon as the phone wakes up. */
+    private static void wakeAtMidnight(Context c) {
+        Calendar next = Plan.plus(Calendar.getInstance(), 1);
+        next.set(Calendar.HOUR_OF_DAY, 0);
+        next.set(Calendar.MINUTE, 0);
+        next.set(Calendar.SECOND, 1);
+        c.getSystemService(AlarmManager.class).setWindow(AlarmManager.RTC, next.getTimeInMillis(), 10 * 60 * 1000,
+                PendingIntent.getBroadcast(c, 4, new Intent(c, DiaryWidget.class).setAction(NEW_DAY),
+                        PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE));
     }
 
     static RemoteViews build(Context c, int widgetId) {
@@ -68,7 +86,11 @@ public class DiaryWidget extends AppWidgetProvider {
     }
 
     static String title(Calendar day, int offset) {
-        String date = new SimpleDateFormat("EE, d MMM", new Locale("ru")).format(day.getTime());
-        return offset == 0 ? "Сегодня, " + date : offset == 1 ? "Завтра, " + date : date;
+        String s = date("EEEE, d MMM", day);
+        return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1) + (offset == 0 ? " · сегодня" : "");
+    }
+
+    static String date(String pattern, Calendar day) {
+        return new SimpleDateFormat(pattern, new Locale("ru")).format(day.getTime());
     }
 }
