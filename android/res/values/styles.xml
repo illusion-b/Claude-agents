@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ground">#FFFFFF</color>
-    <color name="ink">#14202E</color>
-    <color name="soft">#566477</color>
-    <color name="accent">#1660C8</color>
+    <color name="ground">#0B0C0D</color>
+    <color name="ink">#FFFFFF</color>
+    <color name="soft">#B4BAC0</color>
+    <color name="accent">#B6E84A</color>
     <style name="App" parent="@android:style/Theme.Material.Light.DarkActionBar">
         <item name="android:colorPrimary">#1660C8</item>
         <item name="android:colorPrimaryDark">#0F4796</item>

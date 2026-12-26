@@ -55,6 +55,10 @@ public class MainActivity extends Activity {
         hint.setText("Один урок на строку, время по желанию:\n14:40-15:20 Алгебра");
         page.addView(hint);
         for (int i = 0; i < 7; i++) buildDay(i);
+        TextView source = new TextView(this);
+        source.setText("Погода в городе Манас: Open-Meteo.com");
+        source.setPadding(0, dp(24), 0, 0);
+        page.addView(source);
     }
 
     @Override protected void onResume() {

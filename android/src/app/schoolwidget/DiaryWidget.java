@@ -40,7 +40,10 @@ public class DiaryWidget extends AppWidgetProvider {
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         for (int id : ids) m.updateAppWidget(id, build(c, id));
         m.notifyAppWidgetViewDataChanged(ids, R.id.rows);
-        if (ids.length > 0) wakeAtMidnight(c);
+        if (ids.length > 0) {
+            wakeAtMidnight(c);
+            Weather.ensure(c);
+        }
     }
 
     static void refresh(Context c) {
@@ -48,7 +51,10 @@ public class DiaryWidget extends AppWidgetProvider {
         int[] ids = m.getAppWidgetIds(new ComponentName(c, DiaryWidget.class));
         for (int id : ids) m.updateAppWidget(id, build(c, id));
         m.notifyAppWidgetViewDataChanged(ids, R.id.rows);
-        if (ids.length > 0) wakeAtMidnight(c);
+        if (ids.length > 0) {
+            wakeAtMidnight(c);
+            Weather.ensure(c);
+        }
     }
 
     /** Does not wake a sleeping phone: the alarm then comes as soon as the phone wakes up. */
@@ -69,8 +75,12 @@ public class DiaryWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.title, title(Plan.plus(now, offset), offset));
         v.setRemoteAdapter(R.id.rows, new Intent(c, RowsService.class).setData(Uri.parse("widget:" + widgetId)));
         v.setEmptyView(R.id.rows, R.id.empty);
-        v.setOnClickPendingIntent(R.id.title, PendingIntent.getActivity(c, 0,
-                new Intent(c, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE));
+        v.setTextViewText(R.id.weather, Weather.degrees(c));
+        v.setTextViewText(R.id.sky, Weather.sky(c, now.getTimeInMillis()));
+        PendingIntent open = PendingIntent.getActivity(c, 0,
+                new Intent(c, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE);
+        v.setOnClickPendingIntent(R.id.title, open);
+        v.setOnClickPendingIntent(R.id.today, open);
         v.setOnClickPendingIntent(R.id.prev, move(c, 1, -1));
         v.setOnClickPendingIntent(R.id.next, move(c, 2, 1));
         // The rows fill in the task id, so this one has to be mutable.
@@ -86,8 +96,9 @@ public class DiaryWidget extends AppWidgetProvider {
     }
 
     static String title(Calendar day, int offset) {
-        String s = date("EEEE, d MMM", day);
-        return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1) + (offset == 0 ? " · сегодня" : "");
+        if (offset == 0) return "Сегодня, " + date("EE", day);
+        String s = date("EE, d MMM", day);
+        return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1);
     }
 
     static String date(String pattern, Calendar day) {
