@@ -1,0 +1,7 @@
+{"level": 3, "use": "personal", "core": "a playable chess board with all pieces, whose turn it is, the last move, undo and new game", "asked": "none", "theme": "chess", "manner": null, "play": false, "build": "pet",
+"ideas": [
+{"name": "Wine board", "body": "keys, the chess board itself fills the widget", "move": "tiles", "holds": "each square shows its piece, last move lit", "own": true, "ground": ["#64162C", "#2C0713", "#F6DCC4", "#B9544A", "#FFD166"], "rows": "none, 8 by 8 squares", "fit": 5, "calm": false},
+{"name": "King symbol", "body": "count, a large king beside the last move", "move": "symbol", "holds": "king color shows whose turn", "own": true, "ground": ["#64162C", "#2C0713", "#F6DCC4", "#FFD166"], "rows": "moves in two columns", "fit": 2, "calm": false},
+{"name": "Score lane", "body": "level, lane of advantage over the board", "move": "lane", "holds": "lane shows who is ahead", "own": true, "ground": ["#64162C", "#2C0713", "#F6DCC4", "#FFD166"], "rows": "none", "fit": 3, "calm": false},
+{"name": "Plain board", "body": "keys, one line of words and the board", "move": "plate", "holds": "board shows the position, words show the turn", "own": true, "ground": ["#64162C", "#2C0713", "#F6DCC4", "#B9544A"], "rows": "none", "fit": 4, "calm": true}
+]}
