@@ -149,7 +149,7 @@ public class FloatService extends Service {
     private boolean build() {
         try { web = new WebView(this); }
         catch (Exception e) { android.widget.Toast.makeText(this, "Не удалось открыть доску: обновите Android System WebView", android.widget.Toast.LENGTH_LONG).show(); return false; }
-        web.setBackgroundColor(0xFF2C0713);
+        web.setBackgroundColor(0);   // прозрачностью управляет страница
         web.setVerticalScrollBarEnabled(false);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setLongClickable(true);

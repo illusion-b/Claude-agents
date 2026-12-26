@@ -66,7 +66,22 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .app #size,.app #min{display:block}
 .app #foot button{padding:0 10px;white-space:nowrap}.app #tempo{flex:1}
 #tempo{display:none}.app #tempo{display:block}
+/* Прозрачность: --a = плотность фона и клеток, фигуры и подписи остаются чёткими */
+#glass{display:none}.app #glass{display:block;font-size:14px}
+html:has(.app){background:none}
+body.app{--a:.25;background:none}
+.app #win{background:rgb(44 7 19/var(--a))}
+.app #board button{background:rgb(246 220 196/var(--a))}.app #board .d{background:rgb(185 84 74/var(--a))}
+.app #board .last{background:rgb(255 217 138/max(var(--a),.55))}.app #board .d.last{background:rgb(224 154 69/max(var(--a),.55))}
+.app #board .chk{background:rgb(255 42 42/.75)}
+.app #board .to::after{background:#ffd166;box-shadow:0 0 0 2px #2c0713}.app #board .to.has::after{background:none;border-color:#ffd166;box-shadow:none}
+.app #board .b{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}
+.app #bar,.app #moves,.app #foot{text-shadow:0 0 3px #000,0 0 3px #000}
+.app #board small{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
+.app #bar span,.app #moves b{color:#ffd9d5}
+.app #foot button,.app #bar button{background:rgb(44 7 19/max(var(--a),.5))}
 @media(min-aspect-ratio:6/5){
+.app #bar{flex-wrap:wrap;padding:6px 8px 0!important}.app #bar div{order:3;flex:1 0 100%}.app #bar button{flex:1}
 .app #win{display:grid;grid-template:auto minmax(0,1fr) auto/min(100vh,100vw - 132px) minmax(0,1fr)}
 .app #mid{grid-row:1/4}.app #mid{align-self:center}.app #board{width:100%}.app #bar b{display:none}
 .app #bar{align-items:start;padding-left:10px}.app #bar span{white-space:normal}
@@ -82,6 +97,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 <section id="win" aria-label="Шахматная доска">
 <div id="bar"><div><b>Stockfish 19</b><span id="stat" role="status">Загружается…</span></div>
 <button id="pin" aria-label="Поверх всех окон" title="Поверх всех окон" hidden><svg class="i" viewBox="0 0 24 24"><path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7"/></svg></button>
+<button id="glass"></button>
 <button id="min" aria-label="Свернуть" title="Свернуть"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button></div>
 <div id="mid"><div id="board"></div>
 <div id="promo" class="sheet" hidden><h2>Кем станет пешка?</h2><div class="row"></div></div>
@@ -102,7 +118,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 <script>/*@RULES@*/</script>
 <script>{
 const $ = id => document.getElementById(id);
-const el = Object.fromEntries('win bar stat pin min board promo start st sp close moves new undo flip time size away lead tempo'.split(' ').map(i => [i, $(i)]));
+const el = Object.fromEntries('win bar stat pin min board promo start st sp close moves new undo flip time size away lead tempo glass'.split(' ').map(i => [i, $(i)]));
 const KEY = 'floating-chess';
 const NAMES = { p: 'пешка', n: 'конь', b: 'слон', r: 'ладья', q: 'ферзь', k: 'король' };
 
@@ -217,7 +233,7 @@ function render() {
   for (const [q, b] of Object.entries(cells)) {
     const p = game.get(q);
     b.className = [b.dataset.d, last && (q === last.from || q === last.to) && 'last', q === sel && 'sel', targets.includes(q) && 'to', p && 'has', chk && p && p.type === 'k' && p.color === game.turn() && 'chk'].filter(Boolean).join(' ');
-    b.innerHTML = b.dataset.c + (p ? `<i class="${p.color}${p.type}"></i>` : '');
+    b.innerHTML = b.dataset.c + (p ? `<i class="${p.color} ${p.color}${p.type}"></i>` : '');
     b.tabIndex = q === hover ? 0 : -1;
     b.setAttribute('aria-label', q + (p ? `, ${NAMES[p.type]}, ${p.color === 'w' ? 'белые' : 'чёрные'}` : '') + (targets.includes(q) ? ', можно пойти' : ''));
   }
@@ -387,6 +403,12 @@ function appMode() {
   const say = () => { el.tempo.textContent = el.time.value / 1000 + ' с'; el.tempo.setAttribute('aria-label', 'Время бота на ход: ' + el.tempo.textContent); };
   el.tempo.onclick = () => { el.time.selectedIndex = (el.time.selectedIndex + 1) % 3; save(); say(); };
   say();
+  // Прозрачность фона по кругу: 75, 50, 25, 0 %
+  let clear = 75;
+  try { clear = +(localStorage.getItem('floating-chess-clear') ?? 75); } catch {}
+  const see = () => { document.body.style.setProperty('--a', 1 - clear / 100); el.glass.textContent = clear + '%'; el.glass.setAttribute('aria-label', 'Прозрачность ' + clear + '%'); };
+  el.glass.onclick = () => { clear = clear ? clear - 25 : 75; try { localStorage.setItem('floating-chess-clear', clear); } catch {} see(); };
+  see();
 }
 
 function boot(d) {
