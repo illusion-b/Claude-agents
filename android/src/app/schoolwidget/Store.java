@@ -55,6 +55,12 @@ final class Store {
                 + "18:25-19:00 ИРР",
         "", ""};
 
+    static final String[] FRAME_NAMES = {"Без фона", "Белый", "Серый", "Чёрный", "Зелёный", "Синий", "Голубой",
+        "Фиолетовый", "Розовый", "Красный", "Оранжевый", "Жёлтый"};
+    /** 0 is no frame. */
+    static final int[] FRAME_COLORS = {0, 0xFFD5DADF, 0xFF6B7278, 0xFF000000, 0xFF7CB518, 0xFF1F5FD0, 0xFF4CC3F0,
+        0xFF7A3FD0, 0xFFF06AA8, 0xFFD22F2F, 0xFFF27A1A, 0xFFF5CB2E};
+
     private final SharedPreferences prefs;
 
     Store(Context c) { prefs = c.getSharedPreferences("diary", Context.MODE_PRIVATE); }
@@ -64,6 +70,10 @@ final class Store {
         for (int i = 0; i < 7; i++) w[i] = prefs.getString("day" + i, PRESET[i]);
         return w;
     }
+
+    int frame() { return prefs.getInt("frame", 1); }
+
+    void setFrame(int index) { prefs.edit().putInt("frame", index).commit(); }
 
     void setDay(int day, String text) { prefs.edit().putString("day" + day, text).commit(); }
 

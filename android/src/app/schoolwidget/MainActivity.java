@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
         taskList = new LinearLayout(this);
         taskList.setOrientation(LinearLayout.VERTICAL);
         page.addView(taskList);
+        heading("Вид");
+        buildFrameButton();
         heading("Расписание");
         TextView hint = new TextView(this);
         hint.setText("Один урок на строку, время по желанию:\n14:40-15:20 Алгебра");
@@ -116,6 +118,25 @@ public class MainActivity extends Activity {
                 changed();
             }
         });
+    }
+
+    private void buildFrameButton() {
+        final Button b = new Button(this);
+        b.setText("Фон виджета: " + Store.FRAME_NAMES[store.frame()]);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                new AlertDialog.Builder(MainActivity.this).setTitle("Фон виджета")
+                        .setSingleChoiceItems(Store.FRAME_NAMES, store.frame(), new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int which) {
+                                store.setFrame(which);
+                                b.setText("Фон виджета: " + Store.FRAME_NAMES[which]);
+                                DiaryWidget.refresh(MainActivity.this);
+                                d.dismiss();
+                            }
+                        }).show();
+            }
+        });
+        page.addView(b);
     }
 
     private void showTasks() {

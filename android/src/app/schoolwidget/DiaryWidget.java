@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.view.View;
 import android.widget.RemoteViews;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -70,8 +71,12 @@ public class DiaryWidget extends AppWidgetProvider {
 
     static RemoteViews build(Context c, int widgetId) {
         Calendar now = Calendar.getInstance();
-        int offset = new Store(c).offset(now);
+        Store store = new Store(c);
+        int offset = store.offset(now);
+        int frame = Store.FRAME_COLORS[store.frame()];
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
+        v.setViewVisibility(R.id.frame, frame == 0 ? View.GONE : View.VISIBLE);
+        v.setInt(R.id.frame, "setColorFilter", frame);
         v.setTextViewText(R.id.title, title(Plan.plus(now, offset), offset));
         v.setRemoteAdapter(R.id.rows, new Intent(c, RowsService.class).setData(Uri.parse("widget:" + widgetId)));
         v.setEmptyView(R.id.rows, R.id.empty);
