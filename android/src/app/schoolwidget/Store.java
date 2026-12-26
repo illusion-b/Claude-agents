@@ -23,7 +23,7 @@ final class Store {
     /** Shown until the person edits that day. */
     private static final String[] PRESET = {
         "14:40-15:20 Алгебра\n15:25-16:05 Алгебра\n16:10-16:50 Русский язык\n"
-                + "16:55-17:35 История развития религий\n17:40-18:20 Физика\n18:25-19:00 Русская литература",
+                + "16:55-17:35 ЧИО\n17:40-18:20 Физика\n18:25-19:00 Русская литература",
         "", "", "", "", "", ""};
 
     private final SharedPreferences prefs;
