@@ -66,7 +66,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .app #size,.app #min{display:block}
 .app #foot button{padding:0 10px;white-space:nowrap}.app #tempo{flex:1}
 #tempo{display:none}.app #tempo{display:block}
-/* Прозрачность: --a = плотность фона и клеток, фигуры и подписи остаются чёткими */
+/* Прозрачность: --a = плотность фона и клеток, --p = плотность фигур */
 #glass{display:none}.app #glass{display:block;font-size:14px}
 html:has(.app){background:none}
 body.app{--a:.25;background:none}
@@ -75,6 +75,7 @@ body.app{--a:.25;background:none}
 .app #board .last{background:rgb(255 217 138/max(var(--a),.55))}.app #board .d.last{background:rgb(224 154 69/max(var(--a),.55))}
 .app #board .chk{background:rgb(255 42 42/.75)}
 .app #board .to::after{background:#ffd166;box-shadow:0 0 0 2px #2c0713}.app #board .to.has::after{background:none;border-color:#ffd166;box-shadow:none}
+.app #board i{opacity:var(--p,.5)}
 .app #board .b{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}
 .app #bar,.app #moves,.app #foot{text-shadow:0 0 3px #000,0 0 3px #000}
 .app #board small{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}
@@ -406,7 +407,7 @@ function appMode() {
   // Прозрачность фона по кругу: 75, 50, 25, 0 %
   let clear = 75;
   try { clear = +(localStorage.getItem('floating-chess-clear') ?? 75); } catch {}
-  const see = () => { document.body.style.setProperty('--a', 1 - clear / 100); el.glass.textContent = clear + '%'; el.glass.setAttribute('aria-label', 'Прозрачность ' + clear + '%'); };
+  const see = () => { document.body.style.setProperty('--a', 1 - clear / 100); document.body.style.setProperty('--p', clear ? .5 : 1); el.glass.textContent = clear + '%'; el.glass.setAttribute('aria-label', 'Прозрачность ' + clear + '%'); };
   el.glass.onclick = () => { clear = clear ? clear - 25 : 75; try { localStorage.setItem('floating-chess-clear', clear); } catch {} see(); };
   see();
 }
