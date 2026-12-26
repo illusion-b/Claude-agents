@@ -27,18 +27,19 @@ import android.view.ViewOutlineProvider;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 
 /** Держит поверх всех программ кружок и окно с доской. Окна не забирают фокус, игра под ними не встаёт на паузу. */
 public class FloatService extends Service {
     static volatile boolean running;
-    private static final String STOP = "stop";
+    private static final String STOP = "stop", HOST = "appassets.androidplatform.net", PAGE = "https://" + HOST + "/chess.html";   // адрес зарезервирован Android для файлов приложения
     private WindowManager wm;
     private SharedPreferences prefs;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -98,7 +99,7 @@ public class FloatService extends Service {
         bubble.setAlpha(0.85f);
         bubbleAt = params(dp(52), dp(52), "Шахматы, кружок");
         placeBubble();
-        bubble.setOnClickListener(v -> open());
+        bubble.setOnClickListener(v -> ui.post(this::open));   // первый запуск WebView не держит обработку касания
         final int slop = ViewConfiguration.get(this).getScaledTouchSlop();
         bubble.setOnTouchListener(new View.OnTouchListener() {
             float x, y; int px, py; boolean moved;
@@ -146,8 +147,7 @@ public class FloatService extends Service {
 
     @SuppressLint("SetJavaScriptEnabled")
     private boolean build() {
-        String html;
-        try { html = read("chess.html"); web = new WebView(this); }
+        try { web = new WebView(this); }
         catch (Exception e) { android.widget.Toast.makeText(this, "Не удалось открыть доску: обновите Android System WebView", android.widget.Toast.LENGTH_LONG).show(); return false; }
         web.setBackgroundColor(0xFF2C0713);
         web.setVerticalScrollBarEnabled(false);
@@ -160,7 +160,12 @@ public class FloatService extends Service {
         web.getSettings().setTextZoom(100);
         web.addJavascriptInterface(new Bridge(), "FloatApp");
         web.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest r) { return true; }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
+                if (!HOST.equals(q.getUrl().getHost())) return null;
+                try { return new WebResourceResponse("text/html", "utf-8", getAssets().open(q.getUrl().getLastPathSegment())); }
+                catch (IOException | NullPointerException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0])); }
+            }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { drop(); return true; }   // не хватило памяти: партия сохранена, окно откроется заново
         });
         panel = new Panel(this);
@@ -170,7 +175,7 @@ public class FloatService extends Service {
         panelAt = params(dp(320), dp(466), "Шахматы, доска");
         placePanel();
         wm.addView(panel, panelAt);
-        web.loadDataWithBaseURL("https://floating-chess.invalid/", html, "text/html", "utf-8", null);
+        web.loadUrl(PAGE);
         return true;
     }
 
@@ -190,11 +195,6 @@ public class FloatService extends Service {
         panelAt.height = clamp(prefs.getInt(side() + "h", h), dp(260), s.y);
         panelAt.x = clamp(prefs.getInt(side() + "x", (s.x - w) / 2), 0, s.x - panelAt.width);
         panelAt.y = clamp(prefs.getInt(side() + "y", land ? dp(8) : dp(60)), 0, s.y - panelAt.height);
-    }
-
-    private static String utf(ByteArrayOutputStream o) throws IOException { return o.toString("UTF-8"); }
-    private String read(String name) throws IOException {
-        try (InputStream in = getAssets().open(name)) { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n); return utf(o); }
     }
 
     /** Страница сообщает, что палец лёг на заголовок или на угол. Дальше окно ведёт Panel по координатам экрана. */
