@@ -15,6 +15,10 @@ public class PlanTest {
         eq("08:00", l.get(0).time);
         eq("08:50", l.get(1).time);
         eq("Кыргыз тили", l.get(1).name);
+        eq(9 * 60 + 35, l.get(1).end);
+        String[] late = {"18:25-19:00 Литература", "14:40 Химия", "", "", "", "", ""};
+        eq(0, Plan.defaultOffset(new GregorianCalendar(2027, Calendar.JANUARY, 11, 18, 59), late));
+        eq(1, Plan.defaultOffset(new GregorianCalendar(2027, Calendar.JANUARY, 11, 19, 0), late));
         eq("", l.get(2).time);
         eq("99:00 Химия", l.get(3).name);
 

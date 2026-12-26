@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
         page.addView(taskList);
         heading("Расписание");
         TextView hint = new TextView(this);
-        hint.setText("Один урок на строку, время по желанию:\n08:00 Алгебра");
+        hint.setText("Один урок на строку, время по желанию:\n14:40-15:20 Алгебра");
         page.addView(hint);
         for (int i = 0; i < 7; i++) buildDay(i);
     }

@@ -20,13 +20,19 @@ final class Store {
         boolean done;
     }
 
+    /** Shown until the person edits that day. */
+    private static final String[] PRESET = {
+        "14:40-15:20 Алгебра\n15:25-16:05 Алгебра\n16:10-16:50 Русский язык\n"
+                + "16:55-17:35 История развития религий\n17:40-18:20 Физика\n18:25-19:00 Русская литература",
+        "", "", "", "", "", ""};
+
     private final SharedPreferences prefs;
 
     Store(Context c) { prefs = c.getSharedPreferences("diary", Context.MODE_PRIVATE); }
 
     String[] week() {
         String[] w = new String[7];
-        for (int i = 0; i < 7; i++) w[i] = prefs.getString("day" + i, "");
+        for (int i = 0; i < 7; i++) w[i] = prefs.getString("day" + i, PRESET[i]);
         return w;
     }
 

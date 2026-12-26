@@ -11,10 +11,12 @@ final class Plan {
     static final class Lesson {
         final String time;
         final String name;
-        Lesson(String time, String name) { this.time = time; this.name = name; }
+        /** Minutes since midnight, or -1 when the line has no time. */
+        final int end;
+        Lesson(String time, String name, int end) { this.time = time; this.name = name; this.end = end; }
     }
 
-    private static final Pattern TIME = Pattern.compile("^(\\d{1,2})[:.](\\d{2})\\s*(?:[-–—]\\s*\\d{1,2}[:.]\\d{2})?\\s+(.+)$");
+    private static final Pattern TIME = Pattern.compile("^(\\d{1,2})[:.](\\d{2})\\s*(?:[-–—]\\s*(\\d{1,2})[:.](\\d{2}))?\\s+(.+)$");
     private static final int LESSON_MINUTES = 45;
 
     private Plan() {}
@@ -28,9 +30,10 @@ final class Plan {
             Matcher m = TIME.matcher(line);
             if (m.matches() && Integer.parseInt(m.group(1)) < 24 && Integer.parseInt(m.group(2)) < 60) {
                 String h = m.group(1);
-                out.add(new Lesson((h.length() == 1 ? "0" + h : h) + ":" + m.group(2), m.group(3).trim()));
+                int end = m.group(3) == null ? minutes(h, m.group(2)) + LESSON_MINUTES : minutes(m.group(3), m.group(4));
+                out.add(new Lesson((h.length() == 1 ? "0" + h : h) + ":" + m.group(2), m.group(5).trim(), end));
             } else {
-                out.add(new Lesson("", line));
+                out.add(new Lesson("", line, -1));
             }
         }
         return out;
@@ -58,14 +61,14 @@ final class Plan {
             if (i > 0) return i;
             int end = 15 * 60;
             for (Lesson l : lessons) {
-                if (!l.time.isEmpty()) end = minutes(l.time) + LESSON_MINUTES;
+                if (l.end >= 0) end = l.end;
             }
             if (now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE) < end) return 0;
         }
         return 0;
     }
 
-    private static int minutes(String t) {
-        return Integer.parseInt(t.substring(0, 2)) * 60 + Integer.parseInt(t.substring(3));
+    private static int minutes(String h, String m) {
+        return Integer.parseInt(h) * 60 + Integer.parseInt(m);
     }
 }

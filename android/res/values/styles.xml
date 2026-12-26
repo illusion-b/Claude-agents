@@ -4,7 +4,7 @@
     <color name="ink">#14202E</color>
     <color name="soft">#566477</color>
     <color name="accent">#1660C8</color>
-    <style name="App" parent="@android:style/Theme.Material.Light">
+    <style name="App" parent="@android:style/Theme.Material.Light.DarkActionBar">
         <item name="android:colorPrimary">#1660C8</item>
         <item name="android:colorPrimaryDark">#0F4796</item>
         <item name="android:colorAccent">#1660C8</item>
