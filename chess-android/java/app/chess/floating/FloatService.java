@@ -46,6 +46,9 @@ public class FloatService extends Service {
     private ImageView bubble;
     private Panel panel;
     private WebView web;
+    private AppMenu menu;
+    private final EdgeHandle[] edges = new EdgeHandle[2];
+    private final WindowManager.LayoutParams[] edgeAt = new WindowManager.LayoutParams[2];
     private WindowManager.LayoutParams bubbleAt, panelAt;
 
     @Override public IBinder onBind(Intent i) { return null; }
@@ -54,7 +57,8 @@ public class FloatService extends Service {
         if (i != null && STOP.equals(i.getAction())) { stopSelf(); return START_NOT_STICKY; }
         foreground();
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return START_NOT_STICKY; }
-        if (bubble == null) addBubble();
+        if (bubble == null) { addBubble(); addEdge(0); addEdge(1); }
+        handles(menu == null && (panel == null || panel.getVisibility() != View.VISIBLE));
         running = true;
         return START_STICKY;
     }
@@ -67,10 +71,10 @@ public class FloatService extends Service {
 
     private void foreground() {
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel("float", "Плавающие шахматы", NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel("float", "Кружок поверх игры", NotificationManager.IMPORTANCE_LOW));
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, FloatService.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent open = PendingIntent.getActivity(this, 2, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new Notification.Builder(this, "float").setSmallIcon(R.drawable.note).setContentTitle("Шахматы поверх игры").setContentText("Нажмите на кружок, чтобы открыть доску")
+        Notification n = new Notification.Builder(this, "float").setSmallIcon(R.drawable.note).setContentTitle("Окна поверх игры").setContentText("Проведите от левого или правого края, чтобы выбрать приложение")
             .setContentIntent(open).setOngoing(true).addAction(new Notification.Action.Builder(null, "Убрать", stop).build()).build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, n);
@@ -95,11 +99,11 @@ public class FloatService extends Service {
     private void addBubble() {
         bubble = new ImageView(this);
         bubble.setImageResource(R.drawable.icon);
-        bubble.setContentDescription("Открыть шахматы");
+        bubble.setContentDescription("Открыть список приложений");
         bubble.setAlpha(0.85f);
         bubbleAt = params(dp(52), dp(52), "Шахматы, кружок");
         placeBubble();
-        bubble.setOnClickListener(v -> ui.post(this::open));   // первый запуск WebView не держит обработку касания
+        bubble.setOnClickListener(v -> ui.post(() -> openMenu(0)));   // первый запуск WebView не держит обработку касания
         final int slop = ViewConfiguration.get(this).getScaledTouchSlop();
         bubble.setOnTouchListener(new View.OnTouchListener() {
             float x, y; int px, py; boolean moved;
@@ -128,10 +132,63 @@ public class FloatService extends Service {
         bubbleAt.y = clamp(prefs.getInt(side() + "by", s.y / 4), 0, s.y - bubbleAt.height);
     }
 
+    /** Показать или спрятать всё, что открывает список. Кружок можно выключить совсем, полоски остаются. */
+    private void handles(boolean on) {
+        if (bubble != null) bubble.setVisibility(on && prefs.getBoolean("bubble", true) ? View.VISIBLE : View.GONE);
+        for (EdgeHandle h : edges) if (h != null) h.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
+    // БОКОВЫЕ ПОЛОСКИ
+    private void addEdge(int i) {
+        edgeAt[i] = params(dp(18), dp(130), "Полоска " + (i == 0 ? "слева" : "справа"));
+        placeEdge(i);
+        edges[i] = new EdgeHandle(this, i == 0, new EdgeHandle.Host() {
+            int from = -1;
+            @Override public void swipe(boolean left) { ui.post(() -> openMenu(left ? -1 : 1)); }
+            @Override public void shift(int dy, boolean end) {
+                if (from < 0) from = edgeAt[i].y;
+                edgeAt[i].y = clamp(from + dy, 0, screen().y - edgeAt[i].height);
+                wm.updateViewLayout(edges[i], edgeAt[i]);
+                if (end) { from = -1; prefs.edit().putInt(side() + "edge" + i, edgeAt[i].y).apply(); }
+            }
+        });
+        wm.addView(edges[i], edgeAt[i]);
+    }
+
+    private void placeEdge(int i) {
+        Point s = screen();
+        edgeAt[i].x = i == 0 ? 0 : s.x - edgeAt[i].width;
+        edgeAt[i].y = clamp(prefs.getInt(side() + "edge" + i, (s.y - edgeAt[i].height) / 2), 0, s.y - edgeAt[i].height);
+    }
+
+    // СПИСОК ПРИЛОЖЕНИЙ
+    // side: -1 от левого края, 1 от правого, 0 рядом с кружком
+    private void openMenu(int side) {
+        if (menu != null) return;
+        Point s = screen();
+        WindowManager.LayoutParams p = params(Math.min(s.x - dp(24), dp(340)), Math.min(s.y - dp(32), dp(460)), "Список приложений");
+        p.flags |= WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
+        p.x = side < 0 ? dp(8) : side > 0 ? s.x - p.width - dp(8) : clamp(bubbleAt.x + bubbleAt.width / 2 - p.width / 2, dp(12), s.x - p.width - dp(12));
+        p.y = side != 0 ? (s.y - p.height) / 2 : clamp(bubbleAt.y - dp(40), dp(16), s.y - p.height - dp(16));
+        menu = new AppMenu(this, new AppMenu.Host() {
+            @Override public void chess() { closeMenu(); open(); }
+            @Override public void closeMenu() { FloatService.this.closeMenu(); }
+        });
+        handles(false);
+        wm.addView(menu, p);
+    }
+
+    private void closeMenu() {
+        if (menu == null) return;
+        wm.removeView(menu);
+        menu = null;
+        handles(true);
+    }
+
     // ОКНО С ДОСКОЙ
     private void open() {
         if (panel == null && !build()) return;
-        bubble.setVisibility(View.GONE);
+        handles(false);
         panel.setVisibility(View.VISIBLE);
         web.onResume();
         placePanel();
@@ -142,7 +199,7 @@ public class FloatService extends Service {
         if (panel == null) return;
         panel.setVisibility(View.GONE);
         web.onPause();
-        bubble.setVisibility(View.VISIBLE);
+        handles(true);
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -185,7 +242,7 @@ public class FloatService extends Service {
         panel.removeAllViews();
         web.destroy();
         web = null; panel = null;
-        if (bubble != null) bubble.setVisibility(View.VISIBLE);
+        handles(true);
     }
 
     private void placePanel() {
@@ -238,14 +295,18 @@ public class FloatService extends Service {
     // Телефон повернули: у каждого положения своё место
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
+        closeMenu();
         if (bubble != null) { placeBubble(); wm.updateViewLayout(bubble, bubbleAt); }
+        for (int i = 0; i < 2; i++) if (edges[i] != null) { placeEdge(i); wm.updateViewLayout(edges[i], edgeAt[i]); }
         if (panel != null) { placePanel(); wm.updateViewLayout(panel, panelAt); }
     }
 
     @Override public void onDestroy() {
         running = false;
+        closeMenu();
         drop();
         if (bubble != null) { wm.removeView(bubble); bubble = null; }
+        for (int i = 0; i < 2; i++) if (edges[i] != null) { wm.removeView(edges[i]); edges[i] = null; }
         super.onDestroy();
     }
 }
