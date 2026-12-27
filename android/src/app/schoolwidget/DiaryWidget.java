@@ -7,6 +7,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.widget.RemoteViews;
@@ -19,10 +21,9 @@ public class DiaryWidget extends AppWidgetProvider {
     static final String TOGGLE = "app.schoolwidget.TOGGLE";
     static final String NEW_DAY = "app.schoolwidget.NEW_DAY";
     static final int IMMUTABLE = 1 << 26;
+    private static final int MUTABLE = 1 << 25;
     /** Frame, title and padding above and below the rows, in dp. */
     private static final int AROUND_ROWS = 8 + 32 + 4;
-    /** Frame, left panel, gap, panel padding, row padding and the time column, in dp. */
-    private static final int BESIDE_TEXT = 8 + 116 + 4 + 8 + 10 + 46;
 
     @Override public void onReceive(Context c, Intent i) {
         if (MOVE.equals(i.getAction())) {
@@ -41,7 +42,8 @@ public class DiaryWidget extends AppWidgetProvider {
     }
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-        for (int id : ids) m.updateAppWidget(id, build(c, width(m, id), height(m, id)));
+        for (int id : ids) m.updateAppWidget(id, build(c, id));
+        m.notifyAppWidgetViewDataChanged(ids, R.id.rows);
         if (ids.length > 0) {
             wakeAtMidnight(c);
             Weather.ensure(c);
@@ -50,25 +52,21 @@ public class DiaryWidget extends AppWidgetProvider {
     }
 
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle options) {
-        m.updateAppWidget(id, build(c, width(m, id), height(m, id)));
+        m.updateAppWidget(id, build(c, id));
+        m.notifyAppWidgetViewDataChanged(id, R.id.rows);
     }
 
-    /** The widget's height with the phone held upright. */
-    private static int height(AppWidgetManager m, int id) {
+    /** The room for the rows with the phone held upright, in dp. */
+    static int rowsHeight(AppWidgetManager m, int id) {
         int h = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
-        return h > 0 ? h : 180;
-    }
-
-    /** The widget's width with the phone held upright. */
-    private static int width(AppWidgetManager m, int id) {
-        int w = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
-        return w > 0 ? w : 320;
+        return (h > 0 ? h : 180) - AROUND_ROWS;
     }
 
     static void refresh(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, DiaryWidget.class));
-        for (int id : ids) m.updateAppWidget(id, build(c, width(m, id), height(m, id)));
+        for (int id : ids) m.updateAppWidget(id, build(c, id));
+        m.notifyAppWidgetViewDataChanged(ids, R.id.rows);
         if (ids.length > 0) {
             wakeAtMidnight(c);
             Weather.ensure(c);
@@ -87,7 +85,7 @@ public class DiaryWidget extends AppWidgetProvider {
                         PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE));
     }
 
-    static RemoteViews build(Context c, int widthDp, int heightDp) {
+    static RemoteViews build(Context c, int widgetId) {
         Calendar now = Calendar.getInstance();
         Store store = new Store(c);
         int offset = store.offset(now);
@@ -102,7 +100,13 @@ public class DiaryWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.today, open);
         v.setOnClickPendingIntent(R.id.prev, move(c, 1, -1));
         v.setOnClickPendingIntent(R.id.next, move(c, 2, 1));
-        Rows.fill(c, v, store, Plan.plus(now, offset), widthDp - BESIDE_TEXT, heightDp - AROUND_ROWS);
+        v.setRemoteAdapter(R.id.rows, new Intent(c, Rows.class).setData(Uri.parse("widget:" + widgetId))
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
+        v.setEmptyView(R.id.rows, R.id.empty);
+        // Each row fills in the id of its task, so this one has to be mutable.
+        v.setPendingIntentTemplate(R.id.rows, PendingIntent.getBroadcast(c, 3,
+                new Intent(c, DiaryWidget.class).setAction(TOGGLE),
+                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? MUTABLE : 0)));
         return v;
     }
 
