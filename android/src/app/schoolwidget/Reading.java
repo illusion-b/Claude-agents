@@ -43,6 +43,23 @@ final class Reading {
         return about == null ? null : google(topicSubject(subject) + " 9 класс " + about);
     }
 
+    /** Words that name no topic: homework of nothing else is for the book. */
+    private static final Pattern GENERIC = Pattern.compile("(?<![\\p{L}])(?:правил[а-яё]*|слов[а-яё]*|перевод[а-яё]*|перевести|списать|рассказ[а-яё]*|прочитанн[а-яё]*"
+            + "|unit|lesson|exercises?|ex|page|learn|words?|read|write|text|translate|the|көнүгүү[а-яёңөү]*|бет)(?![\\p{L}])", FLAGS);
+
+    /**
+     * A search for homework that no book of the subject has a place for: by its topic, or as it stands if it has
+     * a number that the numbered book lacks. Null if it says nothing to look for.
+     */
+    static String missingSearch(String subject, String homework, boolean numbered) {
+        String text = homework.trim();
+        if (text.toLowerCase().startsWith("не указано")) return null;
+        String about = GENERIC.matcher(text).replaceAll(" ").replaceAll("[^\\p{L}]", "").length() < 4 || about(GENERIC.matcher(text).replaceAll(" ")) == null
+                ? null : about(text);
+        if (about == null && numbered && text.matches("(?s).*\\d.*")) about = text;
+        return about == null ? null : google((subject.isEmpty() ? "" : subject + " 9 класс ") + about);
+    }
+
     /**
      * A search for the homework as it stands, for when no topic is told: any homework in social studies, which is
      * always looked up on the web, and a paragraph in the other subjects. Else null.

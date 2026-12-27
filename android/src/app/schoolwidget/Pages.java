@@ -293,6 +293,12 @@ final class Pages {
         return false;
     }
 
+    /** Whether the app knows where the book's exercises or paragraphs are, so that one it does not find is not there. */
+    static boolean isNumbered(String book) {
+        int id = libraryBook(book);
+        return isKnownFile(book) || isGeometry(book) || book.toLowerCase().contains(ALGEBRA) || id == BIOLOGY || id == RELIGIONS || id == KYRGYZ;
+    }
+
     static boolean hasSection(String homework) { return number(SECTION.matcher(homework)) > 0; }
 
     static boolean hasPage(String homework) { return printedPage(homework) > 0; }
