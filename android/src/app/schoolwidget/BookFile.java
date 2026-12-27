@@ -39,7 +39,7 @@ final class BookFile {
         Uri file = address(book);
         if (nameNow(a, file) != null && "application/pdf".equals(type(a, file, name(book)))) {
             a.startActivity(new Intent(a, ReaderActivity.class).putExtra("book", book).putExtra("id", task.id)
-                    .putExtra("page", Pages.printedPage(task.text)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+                    .putExtra("page", Pages.filePage(book, task.text)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         } else {
             openElsewhere(a, book);
         }

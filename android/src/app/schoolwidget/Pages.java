@@ -51,6 +51,28 @@ final class Pages {
             215, 216, 218, 219, 220, 221, 222, 222, 223,
     };
 
+    /** Russian for the 9th form, Barkhudarov and others, 2011, as a file: one page of cover, 418 exercises, 21 paragraphs. */
+    private static final int RUSSIAN_LAST = 206, RUSSIAN_LAST_EXERCISE = 418;
+    /** The first exercise that starts on a page, and that page as it is printed. */
+    private static final int[] RUSSIAN_EXERCISES = {
+            1,3, 2,4, 5,5, 10,6, 14,7, 18,8, 22,9, 27,10, 32,11, 36,12, 38,13, 41,14, 43,15, 45,16, 47,17, 49,18,
+            51,20, 52,22, 54,23, 55,24, 56,25, 57,26, 58,27, 59,28, 60,29, 62,30, 65,31, 68,32, 69,33, 72,34,
+            73,35, 74,36, 77,37, 78,38, 79,39, 81,40, 84,41, 86,42, 88,43, 89,44, 91,45, 93,46, 98,47, 100,48,
+            103,49, 105,50, 109,51, 110,52, 114,53, 116,54, 119,55, 121,56, 124,57, 125,59, 126,60, 128,61,
+            130,62, 132,63, 135,64, 139,65, 142,66, 146,67, 148,68, 151,69, 153,70, 157,71, 159,72, 163,73,
+            165,74, 169,75, 172,76, 175,77, 177,78, 181,79, 184,80, 187,81, 190,82, 193,83, 196,84, 198,85,
+            200,88, 202,89, 205,90, 207,91, 209,93, 212,94, 214,95, 216,96, 218,97, 220,98, 221,99, 225,100,
+            228,101, 230,102, 232,103, 234,104, 238,105, 240,106, 242,107, 243,108, 245,110, 246,111, 249,112,
+            252,113, 254,114, 257,115, 259,116, 260,117, 261,121, 265,123, 267,124, 272,125, 275,126, 276,129,
+            278,130, 280,132, 283,133, 285,134, 287,135, 289,136, 293,137, 296,138, 298,139, 300,140, 302,141,
+            304,142, 306,143, 309,144, 311,145, 314,146, 315,147, 320,148, 321,149, 325,150, 326,151, 329,152,
+            332,153, 335,154, 338,155, 342,156, 344,157, 345,158, 347,159, 351,160, 354,161, 357,162, 360,163,
+            363,164, 366,165, 369,166, 372,167, 375,168, 378,169, 379,170, 381,171, 383,172, 385,173, 387,174,
+            389,175, 391,176, 393,177, 394,178, 395,179, 397,180, 398,181, 400,182, 402,183, 403,184, 405,185,
+            407,186, 409,187, 411,188, 413,189, 417,190,
+    };
+    private static final int[] RUSSIAN_SECTIONS = {3, 4, 6, 8, 10, 13, 20, 27, 37, 44, 50, 57, 80, 85, 96, 98, 101, 108, 114, 117, 126};
+
     /** Books of the ministry's library in one piece: their ids there, last pages, and pages where the paragraphs begin. */
     private static final int BIOLOGY = 197, RELIGIONS = 196, KYRGYZ_LITERATURE = 199, INFORMATICS = 117;
     private static final int[] BIOLOGY_SECTIONS = {
@@ -205,20 +227,40 @@ final class Pages {
 
     static boolean hasPage(String homework) { return printedPage(homework) > 0; }
 
+    /** Whether the file is the Russian textbook, told by its name: the author and the form. */
+    static boolean isRussian(String book) {
+        String name = BookFile.is(book) ? BookFile.name(book).toLowerCase() : "";
+        return (name.contains("barhudarov") || name.contains("barkhudarov") || name.contains("бархударов")) && name.contains("9");
+    }
+
+    /** The printed page of the homework in a book that is a file, or 0. */
+    static int filePage(String book, String homework) {
+        int page = printedPage(homework);
+        if (!isRussian(book)) return page;
+        if (page > 0) return page <= RUSSIAN_LAST ? page : 0;
+        page = exercisePage(RUSSIAN_EXERCISES, RUSSIAN_LAST_EXERCISE, homework);
+        return page > 0 ? page : nth(RUSSIAN_SECTIONS, number(SECTION.matcher(homework)), 1);
+    }
+
     /** The page that the homework names, as it is printed in the book, or 0. */
     static int printedPage(String homework) { return number(PAGE.matcher(homework)); }
 
     private static int page(String homework) {
         int page = printedPage(homework);
         if (page > COVER && page <= LAST_PAGE) return page + COVER;
+        return exercisePage(EXERCISES, LAST_EXERCISE, homework);
+    }
+
+    /** The page of the exercise that the homework names, by a list of exercises and pages, or 0. */
+    private static int exercisePage(int[] list, int last, String homework) {
         int exercise = number(EXERCISE.matcher(homework));
         if (exercise == 0) {
             Matcher bare = BARE.matcher(homework);
             exercise = bare.matches() ? Integer.parseInt(bare.group(1)) : number(LOOSE.matcher(homework));
         }
-        if (exercise == 0 || exercise > LAST_EXERCISE) return 0;
+        if (exercise == 0 || exercise > last) return 0;
         int found = 0;
-        for (int i = 0; i < EXERCISES.length && EXERCISES[i] <= exercise; i += 2) found = EXERCISES[i + 1];
+        for (int i = 0; i < list.length && list[i] <= exercise; i += 2) found = list[i + 1];
         return found;
     }
 
