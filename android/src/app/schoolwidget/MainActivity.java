@@ -32,13 +32,12 @@ public class MainActivity extends Activity {
     private LinearLayout schedule;
     private LinearLayout bookList;
     private Calendar due;
+    /** The date was chosen by hand, so the subject does not change it. */
+    private boolean picked;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         store = new Store(this);
-        Calendar now = Calendar.getInstance();
-        due = Plan.plus(now, Plan.defaultOffset(now, store.week()));
-
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(16);
@@ -94,7 +93,6 @@ public class MainActivity extends Activity {
 
     private void buildTaskForm() {
         final Button date = new Button(this);
-        date.setText("На " + DiaryWidget.date("EE, d MMM", due));
         page.addView(date);
         final AutoCompleteTextView subject = new AutoCompleteTextView(this);
         subject.setHint("Предмет");
@@ -109,10 +107,25 @@ public class MainActivity extends Activity {
         add.setText("Добавить");
         page.addView(add);
 
+        final Runnable next = new Runnable() {
+            @Override public void run() {
+                if (picked) return;
+                Calendar now = Calendar.getInstance(), lesson = store.nextLesson(now, subject.getText().toString());
+                due = lesson != null ? lesson : Plan.plus(now, Plan.defaultOffset(now, store.week()));
+                date.setText("На " + DiaryWidget.date("EE, d MMM", due) + (lesson != null ? " – следующий урок" : ""));
+            }
+        };
+        next.run();
+        subject.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(android.text.Editable s) { next.run(); }
+        });
         date.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 new DatePickerDialog(MainActivity.this, new DatePickerDialog.OnDateSetListener() {
                     @Override public void onDateSet(DatePicker p, int y, int m, int d) {
+                        picked = true;
                         due.set(y, m, d);
                         date.setText("На " + DiaryWidget.date("EE, d MMM", due));
                     }
@@ -136,7 +149,11 @@ public class MainActivity extends Activity {
                     Toast.makeText(MainActivity.this, "Напиши, что задали", Toast.LENGTH_SHORT).show();
                     return;
                 }
+                // The app may have stood open since before the lesson.
+                next.run();
                 store.add(Plan.key(due), subject.getText().toString().trim(), what);
+                Toast.makeText(MainActivity.this, "Добавлено на " + DiaryWidget.date("EE, d MMM", due), Toast.LENGTH_SHORT).show();
+                picked = false;
                 text.setText("");
                 subject.setText("");
                 changed();

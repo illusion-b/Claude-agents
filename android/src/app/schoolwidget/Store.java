@@ -123,6 +123,22 @@ final class Store {
         return swapped(isSynced(key) ? read("diaryDays").optString(key, "") : read("diaryWeek").optString("" + Plan.weekday(day), ""));
     }
 
+    /** The day of the subject's next lesson: today's counts until it begins. Null if there is none in three weeks. */
+    java.util.Calendar nextLesson(java.util.Calendar now, String subject) {
+        String clock = String.format(java.util.Locale.ROOT, "%02d:%02d",
+                now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE));
+        for (int i = 0; i <= 21; i++) {
+            java.util.Calendar day = Plan.plus(now, i);
+            for (Plan.Lesson l : Plan.parse(lessons(day))) {
+                if (!l.name.equalsIgnoreCase(subject.trim())) continue;
+                if (i > 0 || l.time.compareTo(clock) > 0) return day;
+                // The second of two lessons in a row is no next one.
+                break;
+            }
+        }
+        return null;
+    }
+
     /** The usual week, from the same source. */
     String[] week() {
         if (!hasDiaryWeek() || !useDiaryWeek()) return ownWeek();
