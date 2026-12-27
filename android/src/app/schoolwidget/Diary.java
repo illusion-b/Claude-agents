@@ -67,6 +67,7 @@ final class Diary {
                 t.date = date;
                 t.subject = subject(name, ownWeek);
                 t.text = clean(text(due, "name"));
+                t.topic = topic(sorted, name, day(due), date);
                 t.remote = true;
                 String key = date + "|" + name + "|" + t.text;
                 t.id = java.util.UUID.nameUUIDFromBytes(key.getBytes()).getMostSignificantBits();
@@ -125,6 +126,19 @@ final class Diary {
             }
         }
         return n;
+    }
+
+    /** The topic of the lesson that set the homework: the one of that day, or the last one before the day it is due. */
+    private static String topic(List<JSONObject> sorted, String name, String set, String due) {
+        String topic = "";
+        for (JSONObject l : sorted) {
+            JSONObject s = l.optJSONObject("subject"), t = l.optJSONObject("topic");
+            if (s == null || t == null || !name.equals(text(s, "nameRu").isEmpty() ? text(s, "name") : text(s, "nameRu"))) continue;
+            if (set.isEmpty() ? day(l).compareTo(due) >= 0 : !day(l).equals(set)) continue;
+            String found = clean(text(t, "name"));
+            if (!found.isEmpty()) topic = found;
+        }
+        return topic;
     }
 
     private static String order(JSONObject l) { return day(l) + " " + text(l, "startTime"); }

@@ -74,12 +74,26 @@ final class Pages {
     private static final int[] RUSSIAN_SECTIONS = {3, 4, 6, 8, 10, 13, 20, 27, 37, 44, 50, 57, 80, 85, 96, 98, 101, 108, 114, 117, 126};
 
     /** Books of the ministry's library in one piece: their ids there, last pages, and pages where the paragraphs begin. */
-    private static final int BIOLOGY = 197, RELIGIONS = 196, KYRGYZ_LITERATURE = 199, INFORMATICS = 117;
+    private static final int BIOLOGY = 197, RELIGIONS = 196, KYRGYZ_LITERATURE = 199, INFORMATICS = 117, KYRGYZ = 198;
     private static final int[] BIOLOGY_SECTIONS = {
             5, 11, 16, 21, 36, 42, 45, 51, 57, 65, 72, 76, 79, 81, 87, 94, 98, 105, 111, 115, 122, 127, 132, 138, 143,
             149, 154, 158, 162, 166, 170, 175, 182, 186, 191, 197, 203, 210, 214, 219, 225,
     };
     private static final int[] RELIGIONS_SECTIONS = {8, 15, 23, 32, 38, 47, 54, 58, 66, 74, 80, 87, 94, 99, 103, 109};
+    /** Kyrgyz for the 9th form of Russian schools, Abduvaliev, 2012: the first exercise that starts on a page, and the page. */
+    private static final int KYRGYZ_LAST_EXERCISE = 145;
+    private static final int[] KYRGYZ_EXERCISES = {
+            1,4, 4,5, 5,6, 7,8, 10,9, 12,10, 13,11, 15,12, 17,14, 19,15, 20,16, 21,17, 23,18, 24,19, 26,20,
+            28,21, 30,22, 31,23, 32,24, 34,26, 35,27, 37,28, 38,29, 39,30, 40,31, 41,32, 43,33, 44,34, 47,35,
+            49,37, 50,38, 52,39, 53,40, 54,41, 56,42, 58,43, 60,44, 62,45, 64,46, 66,48, 68,49, 70,50, 71,51,
+            74,52, 75,53, 76,55, 77,56, 79,57, 81,58, 83,59, 85,60, 86,61, 88,62, 90,63, 93,65, 94,66, 96,67,
+            98,68, 100,69, 101,70, 104,71, 105,72, 108,73, 109,75, 110,76, 112,77, 115,78, 118,80, 120,81,
+            121,82, 123,84, 124,85, 127,87, 128,88, 130,90, 132,91, 133,92, 135,93, 137,94, 138,95, 139,96,
+            140,97, 141,98, 142,99, 144,100,
+    };
+    private static final int[] KYRGYZ_SECTIONS = {
+            3, 5, 7, 10, 14, 16, 20, 24, 32, 37, 40, 43, 47, 55, 62, 64, 67, 71, 73, 78, 79, 84, 87, 87, 89, 94, 98,
+    };
     private static final int[] NONE = {};
 
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
@@ -88,7 +102,8 @@ final class Pages {
     private static final Pattern PAGE = Pattern.compile("(?<![а-яёa-z])(?:стр[а-яё]*\\.?|с\\.|page|p\\.?|pp\\.?|pb|wb)\\s*(\\d{1,3})(?!\\d)"
             + "|(?<![\\d.,])(\\d{1,3})\\s*-?\\s*(?:стр|бет)(?![а-яё]*\\.?\\s*\\d)", FLAGS);
     private static final Pattern EXERCISE = Pattern.compile(
-            "(?:№|(?<![а-яё])(?:упр|номер|ном|зад)[а-яё]*)[^\\d§]{0,6}(\\d{1,4})(?!\\d)", FLAGS);
+            "(?:№|(?<![а-яё])(?:упр|номер|ном|зад|көн|кон[үу]г)[а-яёңөү]*)[^\\d§]{0,6}(\\d{1,4})(?!\\d)"
+            + "|(?<![\\d.,])(\\d{1,4})\\s*-?\\s*(?:көн[үу]|кон[үу]г)", FLAGS);
     private static final Pattern SECTION = Pattern.compile(
             "(?:§+|(?<![а-яё])пар(?:аграф[а-яё]*|\\.)?)\\s*(\\d{1,2})(?!\\d)|(?<!\\d)(\\d{1,2})\\s*-?\\s*(?:§|параграф)(?!\\s*\\d)", FLAGS);
     private static final Pattern POINT = Pattern.compile("(?<![а-яё])п(?:ункт[а-яё]*|\\.)?\\s*(\\d{2,3})(?!\\d)", FLAGS);
@@ -144,6 +159,7 @@ final class Pages {
         if (book == RELIGIONS) return "История развития религий";
         if (book == KYRGYZ_LITERATURE) return "Кыргыз адабияты, Оморова";
         if (book == INFORMATICS) return "Информатика 7–9";
+        if (book == KYRGYZ) return "Кыргыз тили, Абдувалиев";
         String plain = url.replaceFirst("(?i)^https?://(?:www\\.)?", "").replaceAll("[?#].*$|/+$", "");
         return plain.length() <= 40 ? plain : plain.substring(0, 18) + "…" + plain.substring(plain.length() - 20);
     }
@@ -165,9 +181,10 @@ final class Pages {
     }
 
     private static String libraryHint(int book, String homework) {
-        int[] sections = book == BIOLOGY ? BIOLOGY_SECTIONS : book == RELIGIONS ? RELIGIONS_SECTIONS : NONE;
-        int last = book == BIOLOGY ? 253 : book == RELIGIONS ? 124 : book == KYRGYZ_LITERATURE ? 133 : book == INFORMATICS ? 205 : 0;
+        int[] sections = book == BIOLOGY ? BIOLOGY_SECTIONS : book == RELIGIONS ? RELIGIONS_SECTIONS : book == KYRGYZ ? KYRGYZ_SECTIONS : NONE;
+        int last = book == BIOLOGY ? 253 : book == RELIGIONS ? 124 : book == KYRGYZ_LITERATURE ? 133 : book == INFORMATICS ? 205 : book == KYRGYZ ? 144 : 0;
         int page = printedPage(homework);
+        if (page == 0 && book == KYRGYZ) page = exercisePage(KYRGYZ_EXERCISES, KYRGYZ_LAST_EXERCISE, homework);
         if (page == 0) page = nth(sections, number(SECTION.matcher(homework)), 1);
         if (page <= 0 || page > last) return "";
         int screen = screen(book, page);
@@ -179,6 +196,7 @@ final class Pages {
     /** The number to type in the library's reader. Two of the books are scans with two pages on each screen. */
     private static int screen(int book, int page) {
         if (book == KYRGYZ_LITERATURE) return page / 2 + 2;
+        if (book == KYRGYZ) return page + 3;
         if (book != BIOLOGY) return page;
         // The scan has no pages 80 and 81, and has 244 and 245 twice.
         if (page / 2 == 40) return 43;

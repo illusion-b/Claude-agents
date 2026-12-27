@@ -17,6 +17,8 @@ final class Store {
         String date;
         String subject;
         String text;
+        /** What the lesson was about that this was set in, as the diary has it, or "". */
+        String topic = "";
         boolean done;
         /** Loaded from the online diary. */
         boolean remote;
@@ -200,6 +202,7 @@ final class Store {
                 t.text = o.getString("text");
                 t.done = o.getBoolean("done");
                 t.remote = o.optBoolean("remote");
+                t.topic = o.optString("topic");
                 out.add(t);
             }
         } catch (JSONException e) {
@@ -217,7 +220,7 @@ final class Store {
             for (Task t : tasks) {
                 a.put(new JSONObject().put("id", t.id).put("date", t.date)
                         .put("subject", t.subject).put("text", t.text).put("done", t.done)
-                        .put("remote", t.remote));
+                        .put("remote", t.remote).put("topic", t.topic));
             }
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -268,6 +271,7 @@ final class Store {
             List<Task> all = tasks();
             Task t = new Task();
             t.id = System.currentTimeMillis();
+            for (Task other : all) if (!other.remote && other.id >= t.id) t.id = other.id + 1;
             t.date = date;
             t.subject = subject;
             t.text = text;

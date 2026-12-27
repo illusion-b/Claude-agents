@@ -26,9 +26,17 @@ public class TapActivity extends Activity {
 
     private void open(Store store, Store.Task task) {
         List<String> books = store.books(task.subject);
-        String search = Reading.isLiterature(task.subject) ? Reading.search(task.text) : null;
-        // A page number is for the textbook, if there is one; a title is for the web.
-        if (search != null && (books.isEmpty() || !Pages.hasPage(task.text))) {
+        boolean paged = Pages.hasPage(task.text), kyrgyz = task.subject.toLowerCase().matches(".*(?:кырг|адабият).*"), file = false;
+        for (String book : books) file |= BookFile.is(book);
+        String search = null;
+        if (Reading.isLiterature(task.subject)) {
+            search = Reading.search(task.text);
+            if (search == null && !kyrgyz) search = Reading.search(task.topic);
+        } else if (Reading.topicSubject(task.subject) != null) {
+            search = Reading.topicSearch(task.subject, task.text, task.topic);
+        }
+        // A page is for a book of one's own: the Kyrgyz one, or a file. The other links are to books that differ from the school's.
+        if (search != null && (books.isEmpty() || !paged || !(kyrgyz || file))) {
             show(this, search, task);
             return;
         }

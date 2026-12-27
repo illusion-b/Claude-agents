@@ -4,7 +4,7 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.util.regex.Pattern;
 
-/** Literature homework names a work rather than a page, so it is looked up on the web. */
+/** Homework whose book is not at hand is looked up on the web: literature by its work, other subjects by their topic. */
 final class Reading {
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
     /** What the homework says to do, and where in the book: neither helps to find the work. */
@@ -16,7 +16,57 @@ final class Reading {
             + "|конспект|законспектировать|анализ|сделать|знать|дома|домашн[а-яё]*|задани[а-яё]*|учебник[а-яё]*|текст[а-яё]*|тем[аыуе]|страниц[а-яё]*"
             + "|окуу|окуп|келүү|жаттоо|на|по|к|и|из|в|до|конца|не|указано|нет)(?![а-яёңөү])", FLAGS);
 
+    /** More of what the homework says to do, where that is no literature. */
+    private static final Pattern WORK = Pattern.compile("(?:§+|№+|(?<![а-яё])(?:пар(?:аграф[а-яё]*|\\.)?|п(?:ункт[а-яё]*|\\.)|глав[а-яё]*|задач[а-яё]*|рис[а-яё]*\\.?|табл[а-яё]*\\.?))\\s*\\d+(?:[\\d\\s,.–-]*\\d)?"
+            + "|(?<![а-яё])(?:задач[а-яё]*|реш(?:ить|ать|и)|вы?полни(?:ть|те)?|параграф[а-яё]*|устно|письменно|в|тетрад[а-яё]*|определени[а-яё]*"
+            + "|упражнени[а-яё]*|упр|номер[а-яё]*|стр|пар|контрольн[а-яё]*|самостоятельн[а-яё]*|проверочн[а-яё]*|лабораторн[а-яё]*|практическ[а-яё]*|работ[а-яё]*|тест[а-яё]*"
+            + "|подготовиться|доделать|закончить|принести|составить|начертить|нарисовать|чертить|чертеж|чертёж|рисунок|таблиц[а-яё]*|презентаци[а-яё]*|доклад|реферат|эссе|все|всё|кайталоо)(?![а-яёңөү])", FLAGS);
+
     private Reading() {}
+
+    /** Whether homework in the subject is looked up by its topic, and what to call the subject then; else null. */
+    static String topicSubject(String subject) {
+        String s = subject.toLowerCase();
+        if (s.contains("религи") || s.contains("культур")) return null;
+        if (s.contains("чио") || s.contains("человек и") || s.contains("адам жана")) return "Человек и общество";
+        if (s.contains("черчен") || s.contains("технолог")) return "Черчение";
+        for (String known : new String[] {"физика", "химия", "география", "история"}) if (s.contains(known)) return subject;
+        return null;
+    }
+
+    /** A web search for what the homework is about, or else the lesson it was set in; null if neither is told. */
+    static String topicSearch(String subject, String homework, String lesson) {
+        String about = about(homework);
+        if (about == null) about = about(lesson);
+        return about == null ? null : google(topicSubject(subject) + " 9 класс " + about);
+    }
+
+    /** The words of the text without the pages, the numbers and what to do, or null if nothing is left. */
+    private static String about(String text) {
+        String left = NOISE.matcher(WORK.matcher(text).replaceAll(" ")).replaceAll(" ");
+        if (left.replaceAll("[^\\p{L}]", "").length() < 4) return null;
+        // The small words left out may belong to the topic, so only what comes with a number goes.
+        String said = WORK_PLACE.matcher(text).replaceAll(" ");
+        String before;
+        do {
+            before = said;
+            said = LEAD.matcher(said.replaceAll("^[\\s.,:;()-]+|[\\s.,:;(-]+$", "")).replaceFirst("");
+        } while (!said.equals(before));
+        return said.replaceAll("\\s+", " ").trim();
+    }
+
+    private static final Pattern WORK_PLACE = Pattern.compile("(?:§+|№+|(?<![а-яё])(?:стр[а-яё]*\\.?|с\\.|упр[а-яё]*\\.?|вопр[а-яё]*\\.?|пар(?:аграф[а-яё]*|\\.)?|п(?:ункт[а-яё]*|\\.)|глав[а-яё]*|задач[а-яё]*|рис[а-яё]*\\.?|табл[а-яё]*\\.?))"
+            + "\\s*\\d+(?:[\\d\\s,.–-]*\\d)?|\\d+(?:\\s*[-–]\\s*\\d+)?\\s*(?:стр|бет)[а-яё]*\\.?", FLAGS);
+    private static final Pattern LEAD = Pattern.compile("^(?:(?:про|до|пере)?(?:читать|честь)|(?:вы|по)?учить|повторить|написать|сделать|знать|подготовить(?:ся)?|ответить"
+            + "|решить|выполнить|составить|законспектировать|конспект|тема|на тему|по теме|на|по|к|и)(?![а-яё])", FLAGS);
+
+    private static String google(String query) {
+        try {
+            return "https://www.google.com/search?q=" + URLEncoder.encode(query, "UTF-8");
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     static boolean isLiterature(String subject) {
         String s = subject.toLowerCase();
@@ -31,10 +81,6 @@ final class Reading {
         String query = Pattern.compile("(?<![а-яё])(?:прочитать|читать|выучить|учить|наизусть|дочитать|прочесть)(?![а-яё])"
                 + "|(?:стр[а-яё]*\\.?|с\\.)\\s*\\d+(?:\\s*[-–,]\\s*\\d+)*|\\d+(?:\\s*[-–]\\s*\\d+)?\\s*(?:стр|бет)[а-яё]*\\.?", FLAGS)
                 .matcher(homework).replaceAll(" ").replaceAll("\\s+", " ").replaceAll("^[\\s.,:;-]+|[\\s.,:;-]+$", "");
-        try {
-            return "https://www.google.com/search?q=" + URLEncoder.encode(query + " читать онлайн", "UTF-8");
-        } catch (UnsupportedEncodingException e) {
-            throw new IllegalStateException(e);
-        }
+        return google(query + " читать онлайн");
     }
 }
