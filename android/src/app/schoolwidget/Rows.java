@@ -23,7 +23,7 @@ public class Rows extends RemoteViewsService {
         private static final float MAX_TEXT = 15;
         private static final float MIN_TEXT = 13;
         /** How high a row is, by its type size. */
-        private static final float LINE = 1.35f;
+        private static final float LINE = 1.5f;
         private static final String NONE = "не указано";
 
         private final Context c;
@@ -96,6 +96,9 @@ public class Rows extends RemoteViewsService {
             v.setTextViewTextSize(R.id.lead, TypedValue.COMPLEX_UNIT_DIP, size);
             v.setTextViewTextSize(R.id.text, TypedValue.COMPLEX_UNIT_DIP, size);
             v.setInt(R.id.text, "setPaintFlags", Paint.ANTI_ALIAS_FLAG | (done ? Paint.STRIKE_THRU_TEXT_FLAG : 0));
+            float dp = c.getResources().getDisplayMetrics().density;
+            boolean lesson = o instanceof Plan.Lesson;
+            v.setViewPadding(R.id.row, Math.round(6 * dp), Math.round((lesson && i > 0 ? 5 : 1) * dp), Math.round(4 * dp), Math.round(dp));
             v.setOnClickFillInIntent(R.id.row, click);
             return v;
         }
