@@ -29,8 +29,15 @@ final class Pages {
             1118,224, 1124,225, 1127,226, 1129,227, 1139,228, 1153,229, 1164,230, 1178,231,
     };
 
+    /** Take Off with English 9 in the ministry's library: the part's id, its first page, and the pages before it. */
+    private static final int[][] ENGLISH_BOOK = {{24, 1, 1}, {294, 34, 33}, {425, 62, 61}};
+    private static final int[][] ENGLISH_WORKBOOK = {{26, 1, 0}, {292, 30, 29}, {423, 58, 57}};
+
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
-    private static final Pattern PAGE = Pattern.compile("(?<![а-яё])(?:стр[а-яё]*\\.?|с\\.)\\s*(\\d{1,3})(?!\\d)", FLAGS);
+    private static final Pattern LIBRARY = Pattern.compile("kitep\\.edu\\.kg/books/(\\d{1,6})(?!\\d)", FLAGS);
+    private static final Pattern WORKBOOK = Pattern.compile("work\\s*book|(?<![a-z])w\\.?b(?![a-z])|воркбук|раб[а-яё]*\\.?\\s*тет", FLAGS);
+    private static final Pattern PAGE = Pattern.compile("(?<![а-яёa-z])(?:стр[а-яё]*\\.?|с\\.|page|p\\.?|pp\\.?|pb|wb)\\s*(\\d{1,3})(?!\\d)"
+            + "|(?<![\\d.,])(\\d{1,3})\\s*-?\\s*(?:стр|бет)(?![а-яё]*\\.?\\s*\\d)", FLAGS);
     private static final Pattern EXERCISE = Pattern.compile(
             "(?:№|(?<![а-яё])(?:упр|номер|ном|зад)[а-яё]*)[^\\d§]{0,6}(\\d{1,4})(?!\\d)", FLAGS);
     /** Homework that is nothing but numbers: "7, 8 (а, б)". */
@@ -43,18 +50,45 @@ final class Pages {
 
     /** The book's address, at the page of the homework if both the book and the page are known. */
     static String at(String url, String homework) {
+        int[] part = part(url, homework);
+        if (part != null) return "https://kitep.edu.kg/books/" + part[0] + "/read";
         if (!url.toLowerCase().contains(ALGEBRA)) return url;
         int page = page(homework);
         return page == 0 ? url : "https://online.anyflip.com/qmwb/guup/mobile/index.html#p=" + page;
     }
 
-    /** The number printed on the page of the homework, or 0. */
-    static int printed(String url, String homework) {
-        return url.toLowerCase().contains(ALGEBRA) ? Math.max(0, page(homework) - COVER) : 0;
+    /** What to say about the page as the book opens, or "". */
+    static String hint(String url, String homework) {
+        int[] part = part(url, homework);
+        int page = part != null ? printedPage(homework) : url.toLowerCase().contains(ALGEBRA) ? page(homework) - COVER : 0;
+        if (page <= 0) return "";
+        // The library always opens a part at its beginning, but one can type the page there.
+        return "Страница " + page + (part != null && page - part[2] > 1 ? ": введи внизу " + (page - part[2]) : "");
     }
 
+    /** The part of the English book that has the page of the homework, or null for any other book. */
+    private static int[] part(String url, String homework) {
+        Matcher m = LIBRARY.matcher(url);
+        if (!m.find()) return null;
+        int book = Integer.parseInt(m.group(1));
+        boolean work = has(ENGLISH_WORKBOOK, book);
+        if (!work && !has(ENGLISH_BOOK, book)) return null;
+        int[][] parts = work || WORKBOOK.matcher(homework).find() ? ENGLISH_WORKBOOK : ENGLISH_BOOK;
+        int page = printedPage(homework);
+        int[] found = parts[0];
+        for (int[] p : parts) if (page >= p[1]) found = p;
+        return found;
+    }
+
+    private static boolean has(int[][] parts, int book) {
+        for (int[] p : parts) if (p[0] == book) return true;
+        return false;
+    }
+
+    private static int printedPage(String homework) { return number(PAGE.matcher(homework)); }
+
     private static int page(String homework) {
-        int page = number(PAGE.matcher(homework));
+        int page = printedPage(homework);
         if (page > COVER && page <= LAST_PAGE) return page + COVER;
         int exercise = number(EXERCISE.matcher(homework));
         if (exercise == 0) {
@@ -67,5 +101,8 @@ final class Pages {
         return found;
     }
 
-    private static int number(Matcher m) { return m.find() ? Integer.parseInt(m.group(1)) : 0; }
+    private static int number(Matcher m) {
+        if (!m.find()) return 0;
+        return Integer.parseInt(m.group(1) != null || m.groupCount() < 2 ? m.group(1) : m.group(2));
+    }
 }
