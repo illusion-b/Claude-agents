@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <title>Плавающие шахматы</title>
-<meta name="claude:search" content="Шахматы в плавающем окне против движка Stockfish 19: он ходит правильно в 75% случаев. Окно с доской перетаскивают, растягивают и сворачивают; ходы делают мышью, пальцем или с клавиатуры. Бордовый фон с крупными фигурами. Chess game versus an engine bot, floating window, picture-in-picture board.">
+<meta name="claude:search" content="Шахматы в плавающем окне против движка Stockfish 19: он ходит правильно в 87% случаев. Окно с доской перетаскивают, растягивают и сворачивают; ходы делают мышью, пальцем или с клавиатуры. Бордовый фон с крупными фигурами. Chess game versus an engine bot, floating window, picture-in-picture board.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=Yeseva+One&display=swap">
 <style>
@@ -92,7 +92,7 @@ body.app{--a:.25;background:none}
 }
 </style></head><body>
 <svg id="scene" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
-<header><h1>Шахматы</h1><p id="lead">Против Stockfish 19: он ходит правильно в 75% случаев. Окно с доской можно двигать, растягивать и сворачивать.</p>
+<header><h1>Шахматы</h1><p id="lead">Против Stockfish 19: он ходит правильно в 87% случаев. Окно с доской можно двигать, растягивать и сворачивать.</p>
 <button id="away" class="go" hidden>Вернуть доску сюда</button></header>
 
 <section id="win" aria-label="Шахматная доска">
@@ -156,7 +156,7 @@ function save() {
 window.claude?.hot?.snapshot(state);
 
 // Движок
-const RIGHT = .75;   // доля лучших ходов бота, остальные он делает с ошибкой
+const RIGHT = .87;   // доля лучших ходов бота, остальные он делает с ошибкой
 let slip = false, lines = [];
 let worker, ready = false, skip = 0, dead = false, score = '';
 function startEngine() {
