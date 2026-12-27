@@ -1,13 +1,10 @@
 package app.schoolwidget;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
-import android.provider.MediaStore;
 import android.text.InputType;
 import android.view.View;
 import android.widget.AdapterView;
@@ -23,12 +20,9 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The textbook of a subject: finds its page on the web with the help of an AI app, and keeps the link. */
+/** The textbook of a subject: keeps the link to it, pasted here or shared from the browser. */
 public class BookActivity extends Activity {
-    private static final String GEMINI = "com.google.android.apps.bard";
     private static final Pattern LINK = Pattern.compile("https?://[^\\s<>\"'()\\[\\]]+", Pattern.CASE_INSENSITIVE);
-    private static final int CAMERA = 1;
-    private static final int GALLERY = 2;
 
     private Store store;
     private LinearLayout page;
@@ -48,13 +42,7 @@ public class BookActivity extends Activity {
         setContentView(scroll);
 
         final List<String> subjects = store.subjects();
-        String shared = Intent.ACTION_SEND.equals(getIntent().getAction()) ? link(getIntent().getStringExtra(Intent.EXTRA_TEXT)) : null;
-        // The button in the app's browser brings the address of the open page.
-        if (shared == null && getIntent().getData() != null) shared = link(getIntent().getDataString());
-        if (shared != null && Browser.isGemini(shared)) {
-            shared = null;
-            say("Это страница Gemini. Сначала открой в нём саму книгу");
-        }
+        final String first = Intent.ACTION_SEND.equals(getIntent().getAction()) ? link(getIntent().getStringExtra(Intent.EXTRA_TEXT)) : null;
         subject = b != null ? b.getString("subject") : getIntent().getStringExtra("subject");
         if (subject == null) subject = store.lastSubject();
         if (!subject.isEmpty() && !subjects.contains(subject)) subjects.add(0, subject);
@@ -69,26 +57,7 @@ public class BookActivity extends Activity {
         choice.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, subjects));
         choice.setSelection(subjects.indexOf(subject));
         page.addView(choice);
-        text("\n1. Сфотографируй первую страницу, где название, авторы, издательство и год. "
-                + "Фото с вопросом уйдёт в приложение Gemini. Или открой ИИ прямо здесь и приложи фото там.");
-        button("Сфотографировать и спросить Gemini", new View.OnClickListener() {
-            @Override public void onClick(View v) { photo(); }
-        });
-        button("Спросить ИИ прямо здесь", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Вопрос", question(subject)));
-                say("Вопрос скопирован. Вставь его и приложи фото");
-                Browser.findBook(BookActivity.this, subject);
-            }
-        });
-        button("Выбрать готовое фото", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                start(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), GALLERY);
-            }
-        });
-        text("\n2. Открой ссылку из ответа и проверь, та ли это книга. ИИ может ошибиться.");
-        text("\n3. На странице книги нажми «+» вверху. Если его нет, нажми «Поделиться» и выбери «Умный Э-Кундолук» "
-                + "или вставь ссылку сюда.");
+        text("\nСсылка на книгу. Скопируй её и вставь сюда. Или в браузере нажми «Поделиться» и выбери «Умный Э-Кундолук».");
         link = new EditText(this);
         link.setHint("https://…");
         link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -111,7 +80,6 @@ public class BookActivity extends Activity {
                 say("Ссылка убрана");
             }
         });
-        final String first = shared;
         choice.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             private boolean started;
             @Override public void onItemSelected(AdapterView<?> a, View v, int i, long id) {
@@ -143,58 +111,6 @@ public class BookActivity extends Activity {
         store.setBook(subject, url);
         say("Сохранено: " + subject);
         finish();
-    }
-
-    private void photo() {
-        try {
-            // The camera writes into this file, so it has to be there, and empty.
-            new java.io.FileOutputStream(PhotoProvider.file(this)).close();
-        } catch (java.io.IOException e) {
-            say("Нет места для фото");
-            return;
-        }
-        Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, PhotoProvider.PHOTO);
-        i.setClipData(ClipData.newRawUri("", PhotoProvider.PHOTO));
-        i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        start(i, CAMERA);
-    }
-
-    private void start(Intent i, int code) {
-        try {
-            startActivityForResult(i, code);
-        } catch (ActivityNotFoundException e) {
-            say("На телефоне нет подходящего приложения");
-        }
-    }
-
-    @Override protected void onActivityResult(int code, int result, Intent data) {
-        if (result != RESULT_OK) return;
-        if (code == CAMERA && PhotoProvider.file(this).length() > 0) ask(PhotoProvider.PHOTO);
-        if (code == GALLERY && data != null && data.getData() != null) ask(data.getData());
-    }
-
-    /** Hands the photo to Gemini; without it, to any app that the person picks. */
-    private void ask(Uri photo) {
-        String question = question(subject);
-        // Some apps take only the picture: then the question can be pasted.
-        getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Вопрос", question));
-        Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg")
-                .putExtra(Intent.EXTRA_STREAM, photo).putExtra(Intent.EXTRA_TEXT, question);
-        i.setClipData(ClipData.newRawUri("", photo));
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        say("Если вопроса нет, вставь его: он уже скопирован");
-        try {
-            startActivity(new Intent(i).setPackage(GEMINI));
-        } catch (ActivityNotFoundException e) {
-            startActivity(Intent.createChooser(i, "Кого спросить?"));
-        }
-    }
-
-    static String question(String subject) {
-        return "На фото первая страница школьного учебника из Кыргызстана, предмет «" + subject + "». "
-                + "Прочитай название, класс, авторов, издательство и год. Найди в интернете страницу, где именно это издание "
-                + "можно открыть бесплатно и законно, лучше на официальном сайте. Дай прямую ссылку. "
-                + "Если нашлось только другое издание или ничего, так и скажи, не придумывай ссылку.";
     }
 
     /** The first web address in a text, or null. */
