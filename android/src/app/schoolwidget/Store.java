@@ -289,17 +289,18 @@ final class Store {
         return new ArrayList<String>(out);
     }
 
-    /** The web address of the subject's textbook, or null. */
-    String book(String subject) {
-        JSONObject books = read("books");
-        String key = subject.toLowerCase();
-        return books.has(key) ? books.optString(key) : null;
+    /** The web addresses of the subject's books, kept as lines of one text; earlier versions kept a single one. */
+    List<String> books(String subject) {
+        List<String> urls = new ArrayList<String>();
+        for (String url : read("books").optString(subject.toLowerCase()).split("\n")) if (!url.isEmpty()) urls.add(url);
+        return urls;
     }
 
-    void setBook(String subject, String url) {
+    void setBooks(String subject, List<String> urls) {
         try {
             // Putting null removes the subject.
-            prefs.edit().putString("books", read("books").put(subject.toLowerCase(), url).toString()).commit();
+            String all = urls.isEmpty() ? null : android.text.TextUtils.join("\n", urls);
+            prefs.edit().putString("books", read("books").put(subject.toLowerCase(), all).toString()).commit();
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }

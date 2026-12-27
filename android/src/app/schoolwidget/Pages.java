@@ -1,5 +1,7 @@
 package app.schoolwidget;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -88,6 +90,39 @@ final class Pages {
         if (!url.toLowerCase().contains(ALGEBRA)) return url;
         int page = page(homework);
         return page == 0 ? url : "https://online.anyflip.com/qmwb/guup/mobile/index.html#p=" + page;
+    }
+
+    /** The books that the homework may be in. Links to parts of one book count once if its page tells the part. */
+    static List<String> choices(List<String> books, String homework) {
+        List<String> urls = new ArrayList<String>(), targets = new ArrayList<String>();
+        for (String url : books) {
+            String target = hint(url, homework).isEmpty() ? url : at(url, homework);
+            if (targets.contains(target)) continue;
+            targets.add(target);
+            urls.add(url);
+        }
+        return urls;
+    }
+
+    /** What to call a book in a list: its title if it is a known one, else the site and the end of the address. */
+    static String name(String url) {
+        if (isGeometry(url)) return "Геометрия, Погорелов";
+        if (url.toLowerCase().contains(ALGEBRA)) return "Алгебра, Макарычев";
+        int book = libraryBook(url);
+        for (int[][] parts : new int[][][] {ENGLISH_BOOK, ENGLISH_WORKBOOK}) {
+            for (int i = 0; i < parts.length; i++) {
+                if (parts[i][0] == book) {
+                    return (parts == ENGLISH_BOOK ? "Pupil’s Book" : "Workbook") + ", с. " + parts[i][1]
+                            + (i + 1 < parts.length ? "–" + (parts[i + 1][1] - 1) : " и дальше");
+                }
+            }
+        }
+        if (book == BIOLOGY) return "Биология, Доолоткелдиева";
+        if (book == RELIGIONS) return "История развития религий";
+        if (book == KYRGYZ_LITERATURE) return "Кыргыз адабияты, Оморова";
+        if (book == INFORMATICS) return "Информатика 7–9";
+        String plain = url.replaceFirst("(?i)^https?://(?:www\\.)?", "").replaceAll("[?#].*$|/+$", "");
+        return plain.length() <= 40 ? plain : plain.substring(0, 18) + "…" + plain.substring(plain.length() - 20);
     }
 
     /** What to say about the page as the book opens, or "". */

@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Toast;
+import java.util.List;
 
 /** A tap on homework in the widget. It shows nothing itself: a widget's list may only start one kind of thing. */
 public class TapActivity extends Activity {
@@ -24,17 +25,27 @@ public class TapActivity extends Activity {
     }
 
     private void open(Store store, Store.Task task) {
-        String url = store.book(task.subject);
+        List<String> books = store.books(task.subject);
         String search = Reading.isLiterature(task.subject) ? Reading.search(task.text) : null;
         // A page number is for the textbook, if there is one; a title is for the web.
-        if (search != null && (url == null || !Pages.hasPage(task.text))) url = search;
-        if (url == null) {
+        if (search != null && (books.isEmpty() || !Pages.hasPage(task.text))) {
+            show(this, search, task);
+            return;
+        }
+        if (books.isEmpty()) {
             startActivity(new Intent(this, BookActivity.class).putExtra("subject", task.subject)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
         }
+        List<String> choices = Pages.choices(books, task.text);
+        if (choices.size() == 1) show(this, choices.get(0), task);
+        else startActivity(new Intent(this, PickActivity.class).putExtra("id", task.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    /** Opens a book at the page of the homework, and says which page it is. */
+    static void show(Activity a, String url, Store.Task task) {
         String hint = Pages.hint(url, task.text);
-        Browser.openBook(this, Pages.at(url, task.text), task);
-        Toast.makeText(getApplicationContext(), hint.isEmpty() ? task.text : task.text + "\n" + hint, Toast.LENGTH_LONG).show();
+        Browser.openBook(a, Pages.at(url, task.text), task);
+        Toast.makeText(a.getApplicationContext(), hint.isEmpty() ? task.text : task.text + "\n" + hint, Toast.LENGTH_LONG).show();
     }
 }

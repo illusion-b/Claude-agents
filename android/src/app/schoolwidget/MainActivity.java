@@ -198,7 +198,8 @@ public class MainActivity extends Activity {
         bookList.removeAllViews();
         for (final String subject : store.subjects()) {
             Button b = new Button(this);
-            b.setText((store.book(subject) == null ? "+ " : "✓ ") + subject);
+            int links = store.books(subject).size();
+            b.setText((links == 0 ? "+ " : "✓ ") + subject + (links > 1 ? " (" + links + ")" : ""));
             b.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     startActivity(new android.content.Intent(MainActivity.this, BookActivity.class).putExtra("subject", subject));
