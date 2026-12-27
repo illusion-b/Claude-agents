@@ -1,9 +1,11 @@
 package app.schoolwidget;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
@@ -21,11 +23,12 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The books of a subject: keeps up to ten links to them, pasted here or shared from the browser. */
+/** The books of a subject, up to ten: links pasted here or shared from the browser, and files on the phone. */
 public class BookActivity extends Activity {
     private static final Pattern LINK = Pattern.compile("https?://[^\\s<>\"'()\\[\\]]+", Pattern.CASE_INSENSITIVE);
 
     static final int MOST = 10;
+    private static final int PICK = 1;
 
     private Store store;
     private LinearLayout page;
@@ -62,12 +65,15 @@ public class BookActivity extends Activity {
         choice.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, subjects));
         choice.setSelection(subjects.indexOf(subject));
         page.addView(choice);
-        text("\nСсылки на книги, до " + MOST + ". Скопируй ссылку и вставь сюда. Или в браузере нажми «Поделиться» и выбери «Умный Э-Кундолук».");
+        text("\nСсылки и файлы, вместе до " + MOST + ". Скопируй ссылку и вставь сюда. Или в браузере нажми «Поделиться» и выбери «Умный Э-Кундолук».");
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
         page.addView(rows);
         more = button("+ Ещё ссылка", new View.OnClickListener() {
             @Override public void onClick(View v) { row("").requestFocus(); }
+        });
+        button("+ Файл с телефона", new View.OnClickListener() {
+            @Override public void onClick(View v) { pick(); }
         });
         button("Сохранить", new View.OnClickListener() {
             @Override public void onClick(View v) { save(); }
@@ -90,9 +96,51 @@ public class BookActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
         b.putString("subject", subject);
-        ArrayList<String> typed = new ArrayList<String>();
-        for (EditText e : links) typed.add(e.getText().toString());
-        if (rows != null) b.putStringArrayList("links", typed);
+        if (rows != null) b.putStringArrayList("links", books());
+    }
+
+    /** What stands in the rows now: links as typed, and files. */
+    private ArrayList<String> books() {
+        ArrayList<String> all = new ArrayList<String>();
+        for (EditText e : links) all.add(e.getTag() != null ? (String) e.getTag() : e.getText().toString().trim());
+        return all;
+    }
+
+    private void pick() {
+        List<String> now = books();
+        now.removeAll(java.util.Collections.singleton(""));
+        if (now.size() >= MOST) {
+            say("Здесь уже " + MOST + ". Убери что-нибудь.");
+            return;
+        }
+        try {
+            // Any type: phones know DjVu and some other books only as unknown files.
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true).putExtra(Intent.EXTRA_LOCAL_ONLY, true), PICK);
+        } catch (ActivityNotFoundException e) {
+            say("На телефоне нет приложения «Файлы»");
+        }
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        if (request != PICK || result != RESULT_OK || data == null || rows == null) return;
+        List<Uri> picked = new ArrayList<Uri>();
+        ClipData many = data.getClipData();
+        for (int i = 0; many != null && i < many.getItemCount(); i++) picked.add(many.getItemAt(i).getUri());
+        if (picked.isEmpty() && data.getData() != null) picked.add(data.getData());
+        List<String> all = books();
+        all.removeAll(java.util.Collections.singleton(""));
+        for (Uri file : picked) {
+            if (all.size() >= MOST) {
+                say("Поместилось только " + MOST);
+                break;
+            }
+            String book = BookFile.keep(this, file);
+            if (book == null) say("Этот файл прикрепить нельзя. Сохрани его в «Загрузки» и выбери оттуда.");
+            else if (!all.contains(book)) all.add(book);
+        }
+        fill(all, null);
+        say("Нажми «Сохранить»");
     }
 
     /** Shows the subject's links, then the one that has just been shared, if any, or an empty field. */
@@ -101,7 +149,7 @@ public class BookActivity extends Activity {
         links.clear();
         for (String url : urls) row(url);
         if (shared != null && urls.contains(shared)) say("Эта ссылка здесь уже есть");
-        else if (shared != null && urls.size() >= MOST) say("Здесь уже " + MOST + " ссылок. Сотри одну и вставь новую.");
+        else if (shared != null && urls.size() >= MOST) say("Здесь уже " + MOST + ". Убери что-нибудь и добавь снова.");
         else if (links.size() < MOST && (shared != null || links.isEmpty() || links.get(links.size() - 1).getText().length() > 0)) row(shared == null ? "" : shared);
     }
 
@@ -111,12 +159,26 @@ public class BookActivity extends Activity {
         link.setHint((links.size() + 1) + ". https://…");
         link.setSingleLine(true);
         link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        link.setText(url);
+        final boolean file = BookFile.is(url);
+        link.setText(file ? BookFile.name(url) : url);
+        if (file) {
+            link.setTag(url);
+            link.setKeyListener(null);
+            link.setFocusable(false);
+        }
         line.addView(link, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         Button paste = new Button(this);
-        paste.setText("Вставить");
+        paste.setText(file ? "Убрать" : "Вставить");
         paste.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { paste(link); }
+            @Override public void onClick(View v) {
+                if (!file) {
+                    paste(link);
+                    return;
+                }
+                List<String> rest = books();
+                rest.remove(links.indexOf(link));
+                fill(rest, null);
+            }
         });
         line.addView(paste);
         rows.addView(line);
@@ -142,9 +204,9 @@ public class BookActivity extends Activity {
     private void save() {
         List<String> urls = new ArrayList<String>();
         for (int i = 0; i < links.size(); i++) {
-            String typed = links.get(i).getText().toString().trim();
+            String typed = books().get(i);
             if (typed.isEmpty()) continue;
-            String url = link(typed);
+            String url = BookFile.is(typed) ? typed : link(typed);
             if (url == null) {
                 say("Ссылка " + (i + 1) + " должна начинаться с https://");
                 return;
@@ -152,7 +214,7 @@ public class BookActivity extends Activity {
             if (!urls.contains(url)) urls.add(url);
         }
         store.setBooks(subject, urls);
-        say(urls.isEmpty() ? "Ссылок нет: " + subject : "Сохранено: " + subject + ", ссылок: " + urls.size());
+        say(urls.isEmpty() ? "Книг нет: " + subject : "Сохранено: " + subject + ", книг: " + urls.size());
         finish();
     }
 

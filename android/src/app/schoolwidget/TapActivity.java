@@ -45,6 +45,11 @@ public class TapActivity extends Activity {
     /** Opens a book at the page of the homework, and says which page it is. */
     static void show(Activity a, String url, Store.Task task) {
         String hint = Pages.hint(url, task.text);
+        if (BookFile.is(url)) {
+            Toast.makeText(a.getApplicationContext(), task.text, Toast.LENGTH_LONG).show();
+            BookFile.open(a, url);
+            return;
+        }
         Browser.openBook(a, Pages.at(url, task.text), task);
         Toast.makeText(a.getApplicationContext(), hint.isEmpty() ? task.text : task.text + "\n" + hint, Toast.LENGTH_LONG).show();
     }

@@ -106,6 +106,7 @@ final class Pages {
 
     /** What to call a book in a list: its title if it is a known one, else the site and the end of the address. */
     static String name(String url) {
+        if (BookFile.is(url)) return BookFile.name(url);
         if (isGeometry(url)) return "Геометрия, Погорелов";
         if (url.toLowerCase().contains(ALGEBRA)) return "Алгебра, Макарычев";
         int book = libraryBook(url);
@@ -127,6 +128,7 @@ final class Pages {
 
     /** What to say about the page as the book opens, or "". */
     static String hint(String url, String homework) {
+        if (BookFile.is(url)) return "";
         if (isGeometry(url)) {
             int page = geometryPage(homework);
             return page == 0 ? "" : "Страница " + page;
