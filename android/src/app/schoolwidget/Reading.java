@@ -49,14 +49,14 @@ final class Reading {
 
     /**
      * A search for homework that no book of the subject has a place for: by its topic, or as it stands if it has
-     * a number that the numbered book lacks, or one too great for any book. Null if it says nothing to look for.
+     * a number that is known to be in none. Null if it says nothing to look for.
      */
     static String missingSearch(String subject, String homework, boolean numbered) {
         String text = homework.trim();
         if (text.toLowerCase().startsWith("не указано")) return null;
         String about = GENERIC.matcher(text).replaceAll(" ").replaceAll("[^\\p{L}]", "").length() < 4 || about(GENERIC.matcher(text).replaceAll(" ")) == null
                 ? null : about(text);
-        if (about == null && text.matches(numbered ? "(?s).*\\d.*" : "(?s).*\\d{4}.*")) about = text;
+        if (about == null && numbered && text.matches("(?s).*\\d.*")) about = text;
         String name = topicSubject(subject) != null ? topicSubject(subject) : subject;
         return about == null ? null : google((name.isEmpty() ? "" : name + " 9 класс ") + about);
     }

@@ -293,10 +293,17 @@ final class Pages {
         return false;
     }
 
-    /** Whether the app knows where the book's exercises or paragraphs are, so that one it does not find is not there. */
-    static boolean isNumbered(String book) {
+    /** Whether the homework has a number that no school book reaches: a page over 400, or any number of four digits. */
+    static boolean isTooGreat(String homework) {
+        int page = printedPage(homework);
+        return page > 400 || page == 0 && homework.matches("(?s).*\\d{4}.*");
+    }
+
+    /** Whether the app knows where the book's exercises, paragraphs or pages are, so that one it does not find is not there. */
+    static boolean isNumbered(String book, String homework) {
         int id = libraryBook(book);
-        return isKnownFile(book) || isGeometry(book) || book.toLowerCase().contains(ALGEBRA) || id == BIOLOGY || id == RELIGIONS || id == KYRGYZ;
+        return isKnownFile(book) || isGeometry(book) || book.toLowerCase().contains(ALGEBRA) || id == BIOLOGY || id == RELIGIONS || id == KYRGYZ
+                || (id == KYRGYZ_LITERATURE || id == INFORMATICS) && hasPage(homework);
     }
 
     static boolean hasSection(String homework) { return number(SECTION.matcher(homework)) > 0; }

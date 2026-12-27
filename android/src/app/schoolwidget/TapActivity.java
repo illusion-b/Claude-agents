@@ -26,12 +26,12 @@ public class TapActivity extends Activity {
 
     private void open(Store store, Store.Task task) {
         List<String> books = store.books(task.subject);
-        boolean paged = Pages.hasPage(task.text), kyrgyz = task.subject.toLowerCase().matches(".*(?:кырг|адабият).*"), attached = false, own = false, placed = false, numbered = false;
+        boolean paged = Pages.hasPage(task.text), kyrgyz = task.subject.toLowerCase().matches(".*(?:кырг|адабият).*"), attached = false, own = false, placed = false, numbered = Pages.isTooGreat(task.text);
         String found = null;
         for (String book : books) {
             attached |= BookFile.is(book);
-            numbered |= Pages.isNumbered(book);
-            placed |= BookFile.is(book) ? Pages.filePage(book, task.text) > 0 : !Pages.hint(book, task.text).isEmpty();
+            numbered |= Pages.isNumbered(book, task.text);
+            placed |= BookFile.is(book) ? Pages.filePage(book, task.text) > 0 : !Pages.hint(book, task.text).isEmpty() && Pages.printedPage(task.text) <= 400;
             own |= BookFile.is(book) || Pages.inUshinsky(book);
             if (BookFile.is(book) && Pages.filePage(book, task.text) > 0) {
                 paged = true;
@@ -55,7 +55,7 @@ public class TapActivity extends Activity {
             if (search == null && !attached) search = Reading.plainSearch(task.subject, task.text);
         }
         boolean missing = !placed && (numbered || !paged);
-        if (search == null && missing && !Reading.isLiterature(task.subject)) search = Reading.missingSearch(task.subject, task.text, numbered);
+        if (search == null && missing && (numbered || !Reading.isLiterature(task.subject))) search = Reading.missingSearch(task.subject, task.text, numbered);
         // A page is for a book of one's own: the Kyrgyz one, a file, or one from the Ushinsky library. The other links are to books that differ from the school's.
         if (search != null && (books.isEmpty() || missing || !paged || !(kyrgyz || own))) {
             show(this, search, task);
