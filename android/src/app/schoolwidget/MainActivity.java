@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
         schedule.setOrientation(LinearLayout.VERTICAL);
         page.addView(schedule);
         TextView source = new TextView(this);
-        source.setText("Погода в городе Манас: Open-Meteo.com");
+        source.setText("Погода в городе Манас: Open-Meteo.com\nВерсия " + version());
         source.setPadding(0, dp(24), 0, 0);
         page.addView(source);
     }
@@ -277,6 +277,14 @@ public class MainActivity extends Activity {
     private void changed() {
         showTasks();
         DiaryWidget.refresh(this);
+    }
+
+    private String version() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private void heading(String s) {

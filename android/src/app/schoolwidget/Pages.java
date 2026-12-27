@@ -33,8 +33,11 @@ final class Pages {
     private static final Pattern PAGE = Pattern.compile("(?<![а-яё])(?:стр[а-яё]*\\.?|с\\.)\\s*(\\d{1,3})(?!\\d)", FLAGS);
     private static final Pattern EXERCISE = Pattern.compile(
             "(?:№|(?<![а-яё])(?:упр|номер|ном|зад)[а-яё]*)[^\\d§]{0,6}(\\d{1,4})(?!\\d)", FLAGS);
-    /** Homework that is nothing but numbers: "301, 302 (а, б)". */
+    /** Homework that is nothing but numbers: "7, 8 (а, б)". */
     private static final Pattern BARE = Pattern.compile("\\s*(\\d{1,4})(?:[\\s\\d,;.()–-]|(?<![а-яё])[а-е](?![а-яё]))*", FLAGS);
+    /** Any other number of two digits or more, but not a paragraph, a page, a date or a form: "сделать 356". */
+    private static final Pattern LOOSE = Pattern.compile(
+            "(?<![\\d.,/§])(?<!§\\s)(?<!(?:пар|параграф|п|пункт|глава|стр|с)\\.?\\s{0,2})(\\d{2,4})(?![\\d/]|[.,]\\d|\\s*(?:класс|кл|мин|раз|тем|дек|янв|фев|мар|апр|ма[йя]))", FLAGS);
 
     private Pages() {}
 
@@ -45,13 +48,18 @@ final class Pages {
         return page == 0 ? url : "https://online.anyflip.com/qmwb/guup/mobile/index.html#p=" + page;
     }
 
+    /** The number printed on the page of the homework, or 0. */
+    static int printed(String url, String homework) {
+        return url.toLowerCase().contains(ALGEBRA) ? Math.max(0, page(homework) - COVER) : 0;
+    }
+
     private static int page(String homework) {
         int page = number(PAGE.matcher(homework));
         if (page > COVER && page <= LAST_PAGE) return page + COVER;
         int exercise = number(EXERCISE.matcher(homework));
         if (exercise == 0) {
             Matcher bare = BARE.matcher(homework);
-            if (bare.matches()) exercise = Integer.parseInt(bare.group(1));
+            exercise = bare.matches() ? Integer.parseInt(bare.group(1)) : number(LOOSE.matcher(homework));
         }
         if (exercise == 0 || exercise > LAST_EXERCISE) return 0;
         int found = 0;
