@@ -22,13 +22,15 @@ final class Reading {
             + "|упражнени[а-яё]*|упр|номер[а-яё]*|стр|пар|контрольн[а-яё]*|самостоятельн[а-яё]*|проверочн[а-яё]*|лабораторн[а-яё]*|практическ[а-яё]*|работ[а-яё]*|тест[а-яё]*"
             + "|подготовиться|доделать|закончить|принести|составить|начертить|нарисовать|чертить|чертеж|чертёж|рисунок|таблиц[а-яё]*|презентаци[а-яё]*|доклад|реферат|эссе|все|всё|кайталоо)(?![а-яёңөү])", FLAGS);
 
+    private static final String SOCIAL = "Человек и общество";
+
     private Reading() {}
 
     /** Whether homework in the subject is looked up by its topic, and what to call the subject then; else null. */
     static String topicSubject(String subject) {
         String s = subject.toLowerCase();
         if (s.contains("религи") || s.contains("культур")) return null;
-        if (s.contains("чио") || s.contains("человек и") || s.contains("адам жана")) return "Человек и общество";
+        if (s.contains("чио") || s.contains("человек и") || s.contains("адам жана")) return SOCIAL;
         if (s.contains("черчен") || s.contains("технолог")) return "Черчение";
         for (String known : new String[] {"физика", "химия", "география", "история"}) if (s.contains(known)) return subject;
         return null;
@@ -39,6 +41,16 @@ final class Reading {
         String about = about(homework);
         if (about == null) about = about(lesson);
         return about == null ? null : google(topicSubject(subject) + " 9 класс " + about);
+    }
+
+    /**
+     * A search for the homework as it stands, for when no topic is told: any homework in social studies, which is
+     * always looked up on the web, and a paragraph in the other subjects. Else null.
+     */
+    static String plainSearch(String subject, String homework) {
+        String name = topicSubject(subject), text = homework.trim();
+        if (name == null || text.isEmpty() || text.toLowerCase().startsWith("не указано")) return null;
+        return name.equals(SOCIAL) || Pages.hasSection(text) ? google(name + " 9 класс " + text) : null;
     }
 
     /** The words of the text without the pages, the numbers and what to do, or null if nothing is left. */

@@ -254,6 +254,8 @@ final class Pages {
         return false;
     }
 
+    static boolean hasSection(String homework) { return number(SECTION.matcher(homework)) > 0; }
+
     static boolean hasPage(String homework) { return printedPage(homework) > 0; }
 
     /** Whether the file is the Russian textbook, told by its name: the author and the form. */

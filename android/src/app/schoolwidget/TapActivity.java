@@ -26,17 +26,22 @@ public class TapActivity extends Activity {
 
     private void open(Store store, Store.Task task) {
         List<String> books = store.books(task.subject);
-        boolean paged = Pages.hasPage(task.text), kyrgyz = task.subject.toLowerCase().matches(".*(?:кырг|адабият).*"), file = false;
-        for (String book : books) file |= BookFile.is(book) || Pages.inUshinsky(book);
+        boolean paged = Pages.hasPage(task.text), kyrgyz = task.subject.toLowerCase().matches(".*(?:кырг|адабият).*"), attached = false, own = false;
+        for (String book : books) {
+            attached |= BookFile.is(book);
+            own |= BookFile.is(book) || Pages.inUshinsky(book);
+        }
         String search = null;
         if (Reading.isLiterature(task.subject)) {
             search = Reading.search(task.text);
             if (search == null && !kyrgyz) search = Reading.search(task.topic);
         } else if (Reading.topicSubject(task.subject) != null) {
             search = Reading.topicSearch(task.subject, task.text, task.topic);
+            // A file is there without the net, so a paragraph alone opens it.
+            if (search == null && !attached) search = Reading.plainSearch(task.subject, task.text);
         }
         // A page is for a book of one's own: the Kyrgyz one, a file, or one from the Ushinsky library. The other links are to books that differ from the school's.
-        if (search != null && (books.isEmpty() || !paged || !(kyrgyz || file))) {
+        if (search != null && (books.isEmpty() || !paged || !(kyrgyz || own))) {
             show(this, search, task);
             return;
         }
