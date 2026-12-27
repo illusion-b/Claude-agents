@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <title>Плавающие шахматы</title>
-<meta name="claude:search" content="Шахматы в плавающем окне против движка Stockfish 19 на полной силе. Окно с доской перетаскивают, растягивают и сворачивают; ходы делают мышью, пальцем или с клавиатуры. Бордовый фон с крупными фигурами. Chess game versus an engine bot, floating window, picture-in-picture board.">
+<meta name="claude:search" content="Шахматы в плавающем окне против движка Stockfish 19: он ходит правильно в 75% случаев. Окно с доской перетаскивают, растягивают и сворачивают; ходы делают мышью, пальцем или с клавиатуры. Бордовый фон с крупными фигурами. Chess game versus an engine bot, floating window, picture-in-picture board.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=Yeseva+One&display=swap">
 <style>
@@ -92,7 +92,7 @@ body.app{--a:.25;background:none}
 }
 </style></head><body>
 <svg id="scene" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
-<header><h1>Шахматы</h1><p id="lead">Против Stockfish 19 на полной силе. Окно с доской можно двигать, растягивать и сворачивать.</p>
+<header><h1>Шахматы</h1><p id="lead">Против Stockfish 19: он ходит правильно в 75% случаев. Окно с доской можно двигать, растягивать и сворачивать.</p>
 <button id="away" class="go" hidden>Вернуть доску сюда</button></header>
 
 <section id="win" aria-label="Шахматная доска">
@@ -3590,6 +3590,8 @@ function save() {
 window.claude?.hot?.snapshot(state);
 
 // Движок
+const RIGHT = .75;   // доля лучших ходов бота, остальные он делает с ошибкой
+let slip = false, lines = [];
 let worker, ready = false, skip = 0, dead = false, score = '';
 function startEngine() {
   const src = `{const b=atob(${JSON.stringify($('sfw').textContent.trim())}),a=new Uint8Array(b.length);for(let i=0;i<a.length;i++)a[i]=b.charCodeAt(i);self.fetch=async()=>new Response(a,{headers:{'Content-Type':'application/wasm'}});}\n` + $('sf').textContent;
@@ -3600,23 +3602,37 @@ function startEngine() {
     if (s === 'uciok') { send('setoption name Hash value 64'); send('isready'); }
     else if (s === 'readyok') { ready = true; botTurn(); status(); }
     else if (s.startsWith('info ') && !skip && thinking) {
-      const m = s.match(/ depth (\d+).* score (cp|mate) (-?\d+)/);
-      if (m) { score = m[2] === 'mate' ? (m[3] > 0 ? 'мат в ' + m[3] : 'проигрывает') : (m[3] > 0 ? '+' : '') + (m[3] / 100).toFixed(1).replace('.', ','); status(m[1]); }
+      const m = s.match(/ depth (\d+).* multipv (\d+) score (cp|mate) (-?\d+).* pv (\S+)/);
+      if (!m) return;
+      const n = +m[4], mate = m[3] === 'mate';
+      if (m[2] === '1') lines = [];
+      lines.push({ move: m[5], v: !mate ? n : n > 0 ? 1e4 - n : -1e4 - n, text: mate ? (n > 0 ? 'мат в ' + n : 'проигрывает') : (n > 0 ? '+' : '') + (n / 100).toFixed(1).replace('.', ',') });
+      if (m[2] === '1') { score = lines[0].text; status(m[1]); }
     } else if (s.startsWith('bestmove')) {
       if (skip) { skip--; return; }
       if (!thinking) return;
       thinking = false;
-      play(s.split(' ')[1]);
+      const bad = slip && mistake();
+      if (bad) score = bad.text;
+      play(bad ? bad.move : s.split(' ')[1]);
       after(true);
     }
   };
   send('uci');
 }
 const send = s => worker.postMessage(s);
+// Ошибка как у человека: заметно хуже лучшего хода (на 0,6–3,5 пешки), но не полная нелепость
+function mistake() {
+  const rest = lines.slice(1).map(l => ({ ...l, loss: lines[0].v - l.v })), fair = rest.filter(l => l.loss >= 60 && l.loss <= 350);
+  if (fair.length) return fair[Math.floor(Math.random() * fair.length)];
+  return rest.find(l => l.loss > 350) || rest.at(-1);   // выбора нет: наименее плохой из грубых или худший из равных
+}
 function botTurn() {
   if (!ready || dead || thinking || over() || game.turn() === me) return;
   thinking = true;
   const m = state().moves;
+  slip = Math.random() >= RIGHT; lines = [];
+  send('setoption name MultiPV value ' + (slip ? 40 : 1));   // для ошибки нужны оценки всех ходов
   send('position startpos' + (m.length ? ' moves ' + m.join(' ') : ''));
   send('go movetime ' + el.time.value);
   status();
@@ -3624,7 +3640,7 @@ function botTurn() {
 function cancel() { if (thinking) { thinking = false; skip++; send('stop'); } }
 
 function result() {
-  if (game.isCheckmate()) return game.turn() === me ? ['Мат', 'Бот выиграл.'] : ['Мат', 'Невероятно: вы победили Stockfish!'];
+  if (game.isCheckmate()) return game.turn() === me ? ['Мат', 'Бот выиграл.'] : ['Мат', 'Вы победили!'];
   return ['Ничья', game.isStalemate() ? 'Пат.' : game.isThreefoldRepetition() ? 'Троекратное повторение.' : game.isInsufficientMaterial() ? 'Недостаточно фигур для мата.' : 'Правило 50 ходов.'];
 }
 function status(depth) {
