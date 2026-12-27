@@ -25,6 +25,16 @@ final class Browser {
 
     private Browser() {}
 
+    /** The Google app with its search field open, or Google's page where there is no such app. */
+    static void search(Activity a) {
+        try {
+            a.startActivity(new Intent("android.search.action.GLOBAL_SEARCH")
+                    .setPackage("com.google.android.googlequicksearchbox").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            open(a, "https://www.google.com/", null, null, null, 0);
+        }
+    }
+
     /** A book, with a button that asks Gemini about the homework. */
     static void openBook(Activity a, String url, Store.Task task) {
         open(a, url, "Спросить ИИ", "ИИ", new Intent(a, TapActivity.class).putExtra("id", task.id).putExtra("ask", true), 11);

@@ -8,8 +8,15 @@ import java.util.List;
 
 /** A tap on homework in the widget. It shows nothing itself: a widget's list may only start one kind of thing. */
 public class TapActivity extends Activity {
+    static final String SEARCH = "app.schoolwidget.SEARCH";
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (SEARCH.equals(getIntent().getAction())) {
+            Browser.search(this);
+            finish();
+            return;
+        }
         Store store = new Store(this);
         Store.Task task = store.task(getIntent().getLongExtra("id", 0));
         if (task != null && getIntent().getBooleanExtra("tick", false)) {

@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.graphics.Color;
+import android.view.View;
 import android.widget.RemoteViews;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -23,6 +24,9 @@ public class DiaryWidget extends AppWidgetProvider {
     private static final int MUTABLE = 1 << 25;
     /** Frame, title and padding above and below the rows, in dp. */
     private static final int AROUND_ROWS = 8 + 32 + 4;
+
+    /** From this height, in dp, there is room for a wide search button under the weather. */
+    private static final int TALL = 220;
 
     @Override public void onReceive(Context c, Intent i) {
         if (MOVE.equals(i.getAction())) {
@@ -52,14 +56,19 @@ public class DiaryWidget extends AppWidgetProvider {
     }
 
     /** The room for the rows with the phone held upright, in dp. */
-    static int rowsHeight(AppWidgetManager m, int id) {
+    static int rowsHeight(AppWidgetManager m, int id) { return height(m, id) - AROUND_ROWS; }
+
+    private static int height(AppWidgetManager m, int id) {
         int h = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
-        return (h > 0 ? h : 180) - AROUND_ROWS;
+        return h > 0 ? h : 180;
     }
 
     static void refresh(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        int[] ids = m.getAppWidgetIds(new ComponentName(c, DiaryWidget.class));
+        int[] usual = m.getAppWidgetIds(new ComponentName(c, DiaryWidget.class));
+        int[] tall = m.getAppWidgetIds(new ComponentName(c, TallWidget.class));
+        int[] ids = java.util.Arrays.copyOf(usual, usual.length + tall.length);
+        System.arraycopy(tall, 0, ids, usual.length, tall.length);
         for (int id : ids) m.updateAppWidget(id, build(c, id));
         m.notifyAppWidgetViewDataChanged(ids, R.id.rows);
         if (ids.length > 0) {
@@ -93,6 +102,13 @@ public class DiaryWidget extends AppWidgetProvider {
                 new Intent(c, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE);
         v.setOnClickPendingIntent(R.id.title, open);
         v.setOnClickPendingIntent(R.id.today, open);
+        boolean wide = height(AppWidgetManager.getInstance(c), widgetId) >= TALL;
+        v.setViewVisibility(R.id.search, wide ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.search_wide, wide ? View.VISIBLE : View.GONE);
+        PendingIntent search = PendingIntent.getActivity(c, 5, new Intent(c, TapActivity.class).setAction(TapActivity.SEARCH)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE);
+        v.setOnClickPendingIntent(R.id.search, search);
+        v.setOnClickPendingIntent(R.id.search_wide, search);
         v.setOnClickPendingIntent(R.id.prev, move(c, 1, -1));
         v.setOnClickPendingIntent(R.id.next, move(c, 2, 1));
         v.setRemoteAdapter(R.id.rows, new Intent(c, Rows.class).setData(Uri.parse("widget:" + widgetId))
@@ -119,10 +135,12 @@ public class DiaryWidget extends AppWidgetProvider {
             }
         }
         int[] accent = {R.id.weekday, R.id.title};
-        int[] text = {R.id.number, R.id.clock, R.id.weather, R.id.prev, R.id.next};
+        int[] text = {R.id.number, R.id.clock, R.id.weather, R.id.prev, R.id.next, R.id.search_text};
         int[] soft = {R.id.sky, R.id.empty};
         for (int id : accent) v.setTextColor(id, s.color(Store.Part.ACCENT));
         for (int id : text) v.setTextColor(id, s.color(Store.Part.TEXT));
+        fill(v, R.id.search, s.color(Store.Part.TEXT));
+        fill(v, R.id.search_icon, s.color(Store.Part.TEXT));
         for (int id : soft) v.setTextColor(id, s.color(Store.Part.SOFT));
     }
 
