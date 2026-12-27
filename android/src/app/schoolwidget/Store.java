@@ -337,8 +337,8 @@ final class Store {
     Place place(String book) {
         JSONObject o = read("places").optJSONObject(book);
         if (o == null) o = new JSONObject();
-        // The cover of this book is known to be one page, so there is nothing to ask.
-        if (!o.optBoolean("matched") && Pages.isRussian(book)) return new Place(1, false, true, o.optInt("last", 1));
+        // The cover of these books is known to be one page, so there is nothing to ask.
+        if (!o.optBoolean("matched") && Pages.isKnownFile(book)) return new Place(1, false, true, o.optInt("last", 1));
         return new Place(o.optInt("shift"), o.optBoolean("wide"), o.optBoolean("matched"), o.optInt("last", 1));
     }
 

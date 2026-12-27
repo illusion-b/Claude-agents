@@ -27,9 +27,21 @@ public class TapActivity extends Activity {
     private void open(Store store, Store.Task task) {
         List<String> books = store.books(task.subject);
         boolean paged = Pages.hasPage(task.text), kyrgyz = task.subject.toLowerCase().matches(".*(?:кырг|адабият).*"), attached = false, own = false;
+        String found = null;
         for (String book : books) {
             attached |= BookFile.is(book);
             own |= BookFile.is(book) || Pages.inUshinsky(book);
+            if (BookFile.is(book) && Pages.filePage(book, task.text) > 0) {
+                paged = true;
+                found = found == null ? book : "";
+            } else if (!Pages.hint(book, task.text).isEmpty()) {
+                found = "";
+            }
+        }
+        // One file has the place, and no link does: there is nothing to choose or to look up.
+        if (found != null && !found.isEmpty()) {
+            show(this, found, task);
+            return;
         }
         String search = null;
         if (Reading.isLiterature(task.subject)) {

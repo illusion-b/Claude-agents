@@ -73,6 +73,42 @@ final class Pages {
     };
     private static final int[] RUSSIAN_SECTIONS = {3, 4, 6, 8, 10, 13, 20, 27, 37, 44, 50, 57, 80, 85, 96, 98, 101, 108, 114, 117, 126};
 
+    /** Technical drawing for the 9th form, Botvinnikov and others, 2018, as a file with one page of cover. */
+    private static final int DRAWING_LAST = 224, DRAWING_LAST_TASK = 73, DRAWING_LAST_FIGURE = 267;
+    private static final int[] DRAWING_SECTIONS = {
+            10, 15, 32, 35, 40, 46, 48, 52, 57, 59, 62, 69, 80, 92, 98, 108, 111, 119, 125, 128,
+            130, 132, 137, 139, 147, 151, 152, 155, 158, 161, 164, 167, 173, 178, 185, 190, 200, 211, 214, 217,
+    };
+    /** The graphic and practical works, which are numbered together. */
+    private static final int[] DRAWING_WORKS = {
+            21, 30, 44, 79, 92, 107, 115, 117, 123, 123, 125, 136, 154, 154, 159, 160, 173, 192, 208, 208, 218, 218,
+    };
+    /** The first task, or figure, on a page, and the page. */
+    private static final int[] DRAWING_TASKS = {
+            2,20, 3,25, 5,29, 7,40, 8,44, 10,52, 12,53, 13,56, 14,57, 16,58, 19,62, 20,68, 21,72, 23,73, 26,78,
+            29,79, 30,82, 31,86, 33,88, 34,92, 36,96, 40,103, 41,106, 42,114, 43,122, 44,127, 46,135, 47,136,
+            48,140, 49,143, 51,144, 55,149, 57,151, 58,167, 59,170, 60,176, 62,178, 63,182, 64,183, 65,184,
+            69,188, 70,192,
+    };
+    private static final int[] DRAWING_FIGURES = {
+            1,4, 4,6, 5,7, 6,8, 9,9, 11,10, 12,11, 15,12, 17,13, 18,16, 19,17, 21,18, 22,19, 23,20, 24,21, 25,23,
+            26,24, 28,25, 29,26, 30,27, 33,28, 35,30, 36,31, 37,32, 38,33, 40,34, 43,35, 44,36, 46,37, 48,38,
+            50,39, 51,40, 52,42, 55,43, 57,45, 59,46, 60,47, 61,49, 62,52, 64,53, 65,54, 67,55, 69,56, 70,57,
+            71,58, 72,59, 73,60, 74,61, 76,63, 78,64, 79,65, 80,66, 81,67, 83,68, 84,69, 85,70, 87,72, 88,73,
+            90,74, 91,75, 92,76, 93,77, 95,78, 98,79, 100,80, 101,81, 102,82, 103,83, 104,85, 107,86, 109,87,
+            110,88, 111,89, 113,90, 114,91, 115,92, 116,93, 117,95, 119,97, 120,98, 123,99, 124,100, 125,101,
+            127,102, 130,103, 132,104, 133,105, 135,106, 136,107, 139,108, 140,109, 142,110, 143,112, 144,113,
+            145,114, 146,115, 147,116, 149,117, 150,118, 152,119, 153,120, 154,121, 155,122, 156,123, 158,124,
+            161,126, 163,128, 164,129, 166,130, 168,131, 170,132, 171,133, 174,134, 176,135, 177,136, 178,138,
+            179,139, 180,140, 181,141, 183,142, 184,143, 185,144, 186,145, 188,146, 191,147, 192,148, 193,150,
+            195,151, 196,152, 198,153, 200,154, 202,156, 203,157, 204,158, 206,159, 207,160, 208,161, 209,162,
+            210,164, 212,165, 214,166, 216,168, 217,169, 218,171, 219,172, 220,173, 222,174, 224,175, 226,176,
+            227,177, 230,178, 231,179, 232,180, 233,181, 234,182, 235,183, 236,184, 237,185, 238,187, 239,188,
+            240,189, 241,190, 242,191, 244,193, 245,194, 246,195, 247,196, 248,197, 249,198, 250,201, 251,202,
+            253,204, 254,205, 255,206, 257,207, 258,208, 259,209, 260,212, 261,213, 262,214, 263,215, 264,216,
+            266,219, 267,221,
+    };
+
     /** Books of the ministry's library in one piece: their ids there, last pages, and pages where the paragraphs begin. */
     private static final int BIOLOGY = 197, RELIGIONS = 196, KYRGYZ_LITERATURE = 199, INFORMATICS = 117, KYRGYZ = 198;
     private static final int[] BIOLOGY_SECTIONS = {
@@ -108,6 +144,9 @@ final class Pages {
             + "|(?<![\\d.,])(\\d{1,4})\\s*-?\\s*(?:көн[үу]|кон[үу]г)", FLAGS);
     private static final Pattern SECTION = Pattern.compile(
             "(?:§+|(?<![а-яё])пар(?:аграф[а-яё]*|\\.)?)\\s*(\\d{1,2})(?!\\d)|(?<!\\d)(\\d{1,2})\\s*-?\\s*(?:§|параграф)(?!\\s*\\d)", FLAGS);
+    private static final Pattern FIGURE = Pattern.compile("(?<![а-яё])рис(?:ун[а-яё]*|\\.)?\\s*№?\\s*(\\d{1,3})(?!\\d)", FLAGS);
+    private static final Pattern DRAWING_WORK = Pattern.compile(
+            "(?<![а-яё])(?:(?:граф|практ)[а-яё]*\\.?\\s*раб[а-яё]*\\.?|г\\s*/?\\s*р|п\\s*/\\s*р)\\s*№?\\s*(\\d{1,2})(?!\\d)", FLAGS);
     private static final Pattern POINT = Pattern.compile("(?<![а-яё])п(?:ункт[а-яё]*|\\.)?\\s*(\\d{2,3})(?!\\d)", FLAGS);
     private static final Pattern TASK = Pattern.compile("№|(?<![а-яё])(?:упр|номер|зад)", FLAGS);
     /** Homework that is nothing but numbers: "7, 8 (а, б)". */
@@ -264,8 +303,28 @@ final class Pages {
         return (name.contains("barhudarov") || name.contains("barkhudarov") || name.contains("бархударов")) && name.contains("9");
     }
 
+    static boolean isDrawing(String book) {
+        String name = BookFile.is(book) ? BookFile.name(book).toLowerCase() : "";
+        return (name.contains("botvinnikov") || name.contains("ботвинников")) && name.contains("9");
+    }
+
+    /** A file whose cover is known to be one page. */
+    static boolean isKnownFile(String book) { return isRussian(book) || isDrawing(book); }
+
+    private static int drawingPage(String homework) {
+        int page = printedPage(homework);
+        if (page > 0) return page <= DRAWING_LAST ? page : 0;
+        page = nth(DRAWING_WORKS, number(DRAWING_WORK.matcher(homework)), 1);
+        if (page > 0) return page;
+        int figure = number(FIGURE.matcher(homework));
+        if (figure > 0) return figure <= DRAWING_LAST_FIGURE ? find(DRAWING_FIGURES, figure) : 0;
+        page = exercisePage(DRAWING_TASKS, DRAWING_LAST_TASK, homework);
+        return page > 0 ? page : nth(DRAWING_SECTIONS, number(SECTION.matcher(homework)), 1);
+    }
+
     /** The printed page of the homework in a book that is a file, or 0. */
     static int filePage(String book, String homework) {
+        if (isDrawing(book)) return drawingPage(homework);
         int page = printedPage(homework);
         if (!isRussian(book)) return page;
         if (page > 0) return page <= RUSSIAN_LAST ? page : 0;
@@ -290,8 +349,12 @@ final class Pages {
             exercise = bare.matches() ? Integer.parseInt(bare.group(1)) : number(LOOSE.matcher(homework));
         }
         if (exercise == 0 || exercise > last) return 0;
+        return find(list, exercise);
+    }
+
+    private static int find(int[] list, int number) {
         int found = 0;
-        for (int i = 0; i < list.length && list[i] <= exercise; i += 2) found = list[i + 1];
+        for (int i = 0; i < list.length && list[i] <= number; i += 2) found = list[i + 1];
         return found;
     }
 
