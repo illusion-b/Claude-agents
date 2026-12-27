@@ -25,6 +25,9 @@ public class TapActivity extends Activity {
 
     private void open(Store store, Store.Task task) {
         String url = store.book(task.subject);
+        String search = Reading.isLiterature(task.subject) ? Reading.search(task.text) : null;
+        // A page number is for the textbook, if there is one; a title is for the web.
+        if (search != null && (url == null || !Pages.hasPage(task.text))) url = search;
         if (url == null) {
             startActivity(new Intent(this, BookActivity.class).putExtra("subject", task.subject)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

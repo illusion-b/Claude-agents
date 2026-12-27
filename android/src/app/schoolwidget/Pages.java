@@ -85,6 +85,8 @@ final class Pages {
         return false;
     }
 
+    static boolean hasPage(String homework) { return printedPage(homework) > 0; }
+
     private static int printedPage(String homework) { return number(PAGE.matcher(homework)); }
 
     private static int page(String homework) {
