@@ -27,6 +27,8 @@ public class DiaryWidget extends AppWidgetProvider {
 
     /** From this height, in dp, there is room for a wide search button under the weather. */
     private static final int TALL = 220;
+    /** Below this width, in dp, there is room for the lessons alone. */
+    private static final int WIDE = 250;
 
     @Override public void onReceive(Context c, Intent i) {
         if (MOVE.equals(i.getAction())) {
@@ -63,12 +65,21 @@ public class DiaryWidget extends AppWidgetProvider {
         return h > 0 ? h : 180;
     }
 
+    /** The width with the phone held upright; an unknown one is taken for the usual. */
+    private static boolean narrow(AppWidgetManager m, int id) {
+        int w = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        return w > 0 && w < WIDE;
+    }
+
     static void refresh(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
-        int[] usual = m.getAppWidgetIds(new ComponentName(c, DiaryWidget.class));
-        int[] tall = m.getAppWidgetIds(new ComponentName(c, TallWidget.class));
-        int[] ids = java.util.Arrays.copyOf(usual, usual.length + tall.length);
-        System.arraycopy(tall, 0, ids, usual.length, tall.length);
+        int[] ids = {};
+        for (Class<?> size : new Class<?>[] {SmallWidget.class, DiaryWidget.class, TallWidget.class}) {
+            int[] more = m.getAppWidgetIds(new ComponentName(c, size));
+            int had = ids.length;
+            ids = java.util.Arrays.copyOf(ids, had + more.length);
+            System.arraycopy(more, 0, ids, had, more.length);
+        }
         for (int id : ids) m.updateAppWidget(id, build(c, id));
         m.notifyAppWidgetViewDataChanged(ids, R.id.rows);
         if (ids.length > 0) {
@@ -102,7 +113,11 @@ public class DiaryWidget extends AppWidgetProvider {
                 new Intent(c, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE);
         v.setOnClickPendingIntent(R.id.title, open);
         v.setOnClickPendingIntent(R.id.today, open);
-        boolean wide = height(AppWidgetManager.getInstance(c), widgetId) >= TALL;
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        boolean wide = height(m, widgetId) >= TALL, narrow = narrow(m, widgetId);
+        v.setViewVisibility(R.id.left, narrow ? View.GONE : View.VISIBLE);
+        if (narrow && offset == 0) v.setTextViewText(R.id.title, "Сегодня");
+        v.setTextViewTextSize(R.id.title, android.util.TypedValue.COMPLEX_UNIT_DIP, narrow ? 12 : 14);
         v.setViewVisibility(R.id.search, wide ? View.GONE : View.VISIBLE);
         v.setViewVisibility(R.id.search_wide, wide ? View.VISIBLE : View.GONE);
         PendingIntent search = PendingIntent.getActivity(c, 5, new Intent(c, TapActivity.class).setAction(TapActivity.SEARCH)

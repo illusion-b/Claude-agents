@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Умный Э-Кундолук</string>
-    <string name="widget_name">Расписание и домашка</string>
-    <string name="widget_tall_name">Расписание и домашка, 3 клетки</string>
+    <string name="widget_name">Средний: день, погода и уроки</string>
+    <string name="widget_tall_name">Большой: день, погода и уроки</string>
+    <string name="widget_small_name">Маленький: только уроки</string>
     <string name="search">Поиск Google</string>
     <string name="empty">Уроков нет</string>
     <string name="prev">Предыдущий день</string>
