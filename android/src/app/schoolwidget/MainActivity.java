@@ -50,6 +50,14 @@ public class MainActivity extends Activity {
         taskList = new LinearLayout(this);
         taskList.setOrientation(LinearLayout.VERTICAL);
         page.addView(taskList);
+        Button diary = new Button(this);
+        diary.setText("Проверка дневника");
+        diary.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new android.content.Intent(MainActivity.this, DiaryActivity.class));
+            }
+        });
+        page.addView(diary);
         heading("Вид");
         buildFrameButton();
         heading("Расписание");
