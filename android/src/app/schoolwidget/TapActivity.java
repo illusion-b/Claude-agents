@@ -27,7 +27,7 @@ public class TapActivity extends Activity {
     private void open(Store store, Store.Task task) {
         List<String> books = store.books(task.subject);
         boolean paged = Pages.hasPage(task.text), kyrgyz = task.subject.toLowerCase().matches(".*(?:кырг|адабият).*"), file = false;
-        for (String book : books) file |= BookFile.is(book);
+        for (String book : books) file |= BookFile.is(book) || Pages.inUshinsky(book);
         String search = null;
         if (Reading.isLiterature(task.subject)) {
             search = Reading.search(task.text);
@@ -35,7 +35,7 @@ public class TapActivity extends Activity {
         } else if (Reading.topicSubject(task.subject) != null) {
             search = Reading.topicSearch(task.subject, task.text, task.topic);
         }
-        // A page is for a book of one's own: the Kyrgyz one, or a file. The other links are to books that differ from the school's.
+        // A page is for a book of one's own: the Kyrgyz one, a file, or one from the Ushinsky library. The other links are to books that differ from the school's.
         if (search != null && (books.isEmpty() || !paged || !(kyrgyz || file))) {
             show(this, search, task);
             return;

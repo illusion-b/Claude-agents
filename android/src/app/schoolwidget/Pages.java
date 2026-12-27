@@ -98,6 +98,8 @@ final class Pages {
 
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
     private static final Pattern LIBRARY = Pattern.compile("kitep\\.edu\\.kg/books/(\\d{1,6})(?!\\d)", FLAGS);
+    /** A book in the Ushinsky library, whose address ends with the page. */
+    private static final Pattern USHINSKY = Pattern.compile("^https?://sbooks\\.gnpbu\\.ru/text/([^/?#]+)", FLAGS);
     private static final Pattern WORKBOOK = Pattern.compile("work\\s*book|(?<![a-z])w\\.?b(?![a-z])|воркбук|раб[а-яё]*\\.?\\s*тет", FLAGS);
     private static final Pattern PAGE = Pattern.compile("(?<![а-яёa-z])(?:стр[а-яё]*\\.?|с\\.|page|p\\.?|pp\\.?|pb|wb)\\s*(\\d{1,3})(?!\\d)"
             + "|(?<![\\d.,])(\\d{1,3})\\s*-?\\s*(?:стр|бет)(?![а-яё]*\\.?\\s*\\d)", FLAGS);
@@ -120,6 +122,11 @@ final class Pages {
     static String at(String url, String homework) {
         int[] part = part(url, homework);
         if (part != null) return "https://kitep.edu.kg/books/" + part[0] + "/read";
+        if (inUshinsky(url)) {
+            Matcher m = USHINSKY.matcher(url);
+            int page = printedPage(homework);
+            return page == 0 || !m.find() ? url : m.group() + "/p" + page + "/";
+        }
         if (isGeometry(url)) {
             int page = geometryPage(homework);
             return page == 0 ? url : "https://online.anyflip.com/qmwb/zyre/mobile/index.html#p=" + (page + GEOMETRY_COVER);
@@ -144,6 +151,7 @@ final class Pages {
     /** What to call a book in a list: its title if it is a known one, else the site and the end of the address. */
     static String name(String url) {
         if (BookFile.is(url)) return BookFile.name(url);
+        if (inUshinsky(url) && url.toLowerCase().contains("feldman_rudzitis")) return "Химия, Фельдман и Рудзитис";
         if (isGeometry(url)) return "Геометрия, Погорелов";
         if (url.toLowerCase().contains(ALGEBRA)) return "Алгебра, Макарычев";
         int book = libraryBook(url);
@@ -167,6 +175,7 @@ final class Pages {
     /** What to say about the page as the book opens, or "". */
     static String hint(String url, String homework) {
         if (BookFile.is(url)) return "";
+        if (inUshinsky(url)) return hasPage(homework) ? "Страница " + printedPage(homework) : "";
         if (isGeometry(url)) {
             int page = geometryPage(homework);
             return page == 0 ? "" : "Страница " + page;
@@ -202,6 +211,8 @@ final class Pages {
         if (page / 2 == 40) return 43;
         return page / 2 + (page > 81 && page < 246 ? 2 : 3);
     }
+
+    static boolean inUshinsky(String url) { return USHINSKY.matcher(url).find(); }
 
     private static boolean isGeometry(String url) { return url.toLowerCase().contains(GEOMETRY); }
 
