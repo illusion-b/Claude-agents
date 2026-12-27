@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     private LinearLayout page;
     private LinearLayout taskList;
     private LinearLayout schedule;
+    private LinearLayout bookList;
     private Calendar due;
 
     @Override protected void onCreate(Bundle b) {
@@ -59,6 +60,13 @@ public class MainActivity extends Activity {
             }
         });
         page.addView(diary);
+        heading("Учебники");
+        TextView books = new TextView(this);
+        books.setText("Нажми в виджете на текст задания, и откроется книга. Галочка отмечает, что сделано.");
+        page.addView(books);
+        bookList = new LinearLayout(this);
+        bookList.setOrientation(LinearLayout.VERTICAL);
+        page.addView(bookList);
         heading("Цвета виджета");
         for (Store.Part p : Store.Part.values()) buildColorButton(p);
         heading("Расписание");
@@ -74,6 +82,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         showTasks();
+        showBooks();
         showSchedule();
     }
 
@@ -176,6 +185,20 @@ public class MainActivity extends Activity {
                 }
             });
             taskList.addView(box);
+        }
+    }
+
+    private void showBooks() {
+        bookList.removeAllViews();
+        for (final String subject : store.subjects()) {
+            Button b = new Button(this);
+            b.setText((store.book(subject) == null ? "+ " : "✓ ") + subject);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    startActivity(new android.content.Intent(MainActivity.this, BookActivity.class).putExtra("subject", subject));
+                }
+            });
+            bookList.addView(b);
         }
     }
 

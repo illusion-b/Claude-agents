@@ -71,10 +71,10 @@ public class Rows extends RemoteViewsService {
 
         @Override public RemoteViews getViewAt(int i) {
             // The launcher reuses rows, so each one sets everything.
-            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.row);
-            if (i >= rows.size()) return v;
+            if (i >= rows.size()) return new RemoteViews(c.getPackageName(), R.layout.row);
             Object o = rows.get(i);
-            Intent click = new Intent();
+            // Only homework can be tapped, so it has a layout of its own.
+            RemoteViews v = new RemoteViews(c.getPackageName(), o instanceof Store.Task ? R.layout.row_task : R.layout.row);
             String lead = "";
             String text = NONE;
             boolean done = false;
@@ -87,7 +87,8 @@ public class Rows extends RemoteViewsService {
                 done = t.done;
                 lead = done ? "☑" : "☐";
                 text = i < own || t.subject.isEmpty() ? t.text : t.subject + ": " + t.text;
-                click.putExtra("id", t.id);
+                v.setOnClickFillInIntent(R.id.lead, new Intent().putExtra("id", t.id).putExtra("tick", true));
+                v.setOnClickFillInIntent(R.id.text, new Intent().putExtra("id", t.id).putExtra("tick", false));
             }
             v.setTextViewText(R.id.lead, lead);
             v.setTextViewText(R.id.text, text);
@@ -99,7 +100,6 @@ public class Rows extends RemoteViewsService {
             float dp = c.getResources().getDisplayMetrics().density;
             boolean lesson = o instanceof Plan.Lesson;
             v.setViewPadding(R.id.row, Math.round(6 * dp), Math.round((lesson && i > 0 ? 5 : 1) * dp), Math.round(4 * dp), Math.round(dp));
-            v.setOnClickFillInIntent(R.id.row, click);
             return v;
         }
 
@@ -107,7 +107,7 @@ public class Rows extends RemoteViewsService {
         @Override public void onDestroy() {}
         @Override public int getCount() { return rows.size(); }
         @Override public RemoteViews getLoadingView() { return null; }
-        @Override public int getViewTypeCount() { return 1; }
+        @Override public int getViewTypeCount() { return 2; }
         @Override public long getItemId(int i) { return i; }
         @Override public boolean hasStableIds() { return false; }
     }

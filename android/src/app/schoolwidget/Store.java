@@ -276,6 +276,40 @@ final class Store {
         }
     }
 
+    Task task(long id) {
+        for (Task t : tasks()) if (t.id == id) return t;
+        return null;
+    }
+
+    /** Every subject of the week and of the homework, once. */
+    List<String> subjects() {
+        java.util.TreeSet<String> out = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+        for (String day : week()) for (Plan.Lesson l : Plan.parse(day)) out.add(l.name);
+        for (Task t : tasks()) if (!t.subject.isEmpty()) out.add(t.subject);
+        return new ArrayList<String>(out);
+    }
+
+    /** The web address of the subject's textbook, or null. */
+    String book(String subject) {
+        JSONObject books = read("books");
+        String key = subject.toLowerCase();
+        return books.has(key) ? books.optString(key) : null;
+    }
+
+    void setBook(String subject, String url) {
+        try {
+            // Putting null removes the subject.
+            prefs.edit().putString("books", read("books").put(subject.toLowerCase(), url).toString()).commit();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The subject whose book was looked for last: a link shared from the browser is most likely for it. */
+    String lastSubject() { return prefs.getString("lastSubject", ""); }
+
+    void setLastSubject(String subject) { prefs.edit().putString("lastSubject", subject).commit(); }
+
     void toggle(long id) {
         synchronized (Store.class) {
             List<Task> all = tasks();

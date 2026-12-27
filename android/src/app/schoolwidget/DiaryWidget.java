@@ -18,7 +18,6 @@ import java.util.Locale;
 
 public class DiaryWidget extends AppWidgetProvider {
     static final String MOVE = "app.schoolwidget.MOVE";
-    static final String TOGGLE = "app.schoolwidget.TOGGLE";
     static final String NEW_DAY = "app.schoolwidget.NEW_DAY";
     static final int IMMUTABLE = 1 << 26;
     private static final int MUTABLE = 1 << 25;
@@ -28,10 +27,6 @@ public class DiaryWidget extends AppWidgetProvider {
     @Override public void onReceive(Context c, Intent i) {
         if (MOVE.equals(i.getAction())) {
             new Store(c).move(Calendar.getInstance(), i.getIntExtra("by", 0));
-            refresh(c);
-        } else if (TOGGLE.equals(i.getAction())) {
-            long id = i.getLongExtra("id", 0);
-            if (id != 0) new Store(c).toggle(id);
             refresh(c);
         } else if (NEW_DAY.equals(i.getAction()) || Intent.ACTION_TIME_CHANGED.equals(i.getAction())
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(i.getAction())) {
@@ -104,8 +99,8 @@ public class DiaryWidget extends AppWidgetProvider {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
         v.setEmptyView(R.id.rows, R.id.empty);
         // Each row fills in the id of its task, so this one has to be mutable.
-        v.setPendingIntentTemplate(R.id.rows, PendingIntent.getBroadcast(c, 3,
-                new Intent(c, DiaryWidget.class).setAction(TOGGLE),
+        v.setPendingIntentTemplate(R.id.rows, PendingIntent.getActivity(c, 3,
+                new Intent(c, TapActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? MUTABLE : 0)));
         return v;
     }
