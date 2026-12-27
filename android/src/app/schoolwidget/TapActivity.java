@@ -30,7 +30,7 @@ public class TapActivity extends Activity {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
         }
-        Browser.openBook(this, url, task);
+        Browser.openBook(this, Pages.at(url, task.text), task);
         Toast.makeText(getApplicationContext(), task.text, Toast.LENGTH_LONG).show();
     }
 }
