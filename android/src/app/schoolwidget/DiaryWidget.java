@@ -21,6 +21,8 @@ public class DiaryWidget extends AppWidgetProvider {
     static final int IMMUTABLE = 1 << 26;
     /** Frame, title and padding above and below the rows, in dp. */
     private static final int AROUND_ROWS = 8 + 32 + 4;
+    /** Frame, left panel, gap, panel padding, row padding and the time column, in dp. */
+    private static final int BESIDE_TEXT = 8 + 116 + 4 + 8 + 10 + 46;
 
     @Override public void onReceive(Context c, Intent i) {
         if (MOVE.equals(i.getAction())) {
@@ -39,7 +41,7 @@ public class DiaryWidget extends AppWidgetProvider {
     }
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-        for (int id : ids) m.updateAppWidget(id, build(c, height(m, id)));
+        for (int id : ids) m.updateAppWidget(id, build(c, width(m, id), height(m, id)));
         if (ids.length > 0) {
             wakeAtMidnight(c);
             Weather.ensure(c);
@@ -48,7 +50,7 @@ public class DiaryWidget extends AppWidgetProvider {
     }
 
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle options) {
-        m.updateAppWidget(id, build(c, height(m, id)));
+        m.updateAppWidget(id, build(c, width(m, id), height(m, id)));
     }
 
     /** The widget's height with the phone held upright. */
@@ -57,10 +59,16 @@ public class DiaryWidget extends AppWidgetProvider {
         return h > 0 ? h : 180;
     }
 
+    /** The widget's width with the phone held upright. */
+    private static int width(AppWidgetManager m, int id) {
+        int w = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        return w > 0 ? w : 320;
+    }
+
     static void refresh(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, DiaryWidget.class));
-        for (int id : ids) m.updateAppWidget(id, build(c, height(m, id)));
+        for (int id : ids) m.updateAppWidget(id, build(c, width(m, id), height(m, id)));
         if (ids.length > 0) {
             wakeAtMidnight(c);
             Weather.ensure(c);
@@ -79,7 +87,7 @@ public class DiaryWidget extends AppWidgetProvider {
                         PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE));
     }
 
-    static RemoteViews build(Context c, int heightDp) {
+    static RemoteViews build(Context c, int widthDp, int heightDp) {
         Calendar now = Calendar.getInstance();
         Store store = new Store(c);
         int offset = store.offset(now);
@@ -96,7 +104,7 @@ public class DiaryWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.today, open);
         v.setOnClickPendingIntent(R.id.prev, move(c, 1, -1));
         v.setOnClickPendingIntent(R.id.next, move(c, 2, 1));
-        Rows.fill(c, v, store, Plan.plus(now, offset), heightDp - AROUND_ROWS);
+        Rows.fill(c, v, store, Plan.plus(now, offset), widthDp - BESIDE_TEXT, heightDp - AROUND_ROWS);
         return v;
     }
 

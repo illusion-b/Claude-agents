@@ -118,7 +118,12 @@ final class Store {
     }
 
     /** When homework was last loaded, 0 for never. */
-    long syncedAt() { return prefs.getLong("syncedAt", 0); }
+    long syncedAt() { return prefs.contains("syncedTo") ? prefs.getLong("syncedAt", 0) : 0; }
+
+    /** Whether the diary was read for this day, so that no homework means that none is written there. */
+    boolean isSynced(String date) {
+        return date.compareTo(prefs.getString("syncedFrom", "9")) >= 0 && date.compareTo(prefs.getString("syncedTo", "")) <= 0;
+    }
 
     /** Swaps the loaded homework of these days for the new one. Ticks and the person's own tasks stay. */
     void replaceRemote(List<Task> fresh, String from, String to) {
@@ -135,7 +140,8 @@ final class Store {
                 if (t.date.compareTo(from) >= 0 && t.date.compareTo(to) <= 0) all.add(t);
             }
             save(all);
-            prefs.edit().putLong("syncedAt", System.currentTimeMillis()).commit();
+            prefs.edit().putLong("syncedAt", System.currentTimeMillis())
+                    .putString("syncedFrom", from).putString("syncedTo", to).commit();
         }
     }
 
@@ -144,7 +150,7 @@ final class Store {
             List<Task> all = tasks();
             for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).remote) all.remove(i);
             save(all);
-            prefs.edit().remove("syncedAt").commit();
+            prefs.edit().remove("syncedAt").remove("syncedFrom").remove("syncedTo").commit();
         }
     }
 
