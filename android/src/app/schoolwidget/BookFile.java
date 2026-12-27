@@ -32,9 +32,21 @@ final class BookFile {
         return name == null ? "Файл" : name;
     }
 
-    /** Opens the file in the phone's own app for such files. */
-    static void open(Activity a, String book) {
-        Uri file = Uri.parse(book).buildUpon().fragment(null).build();
+    static Uri address(String book) { return Uri.parse(book).buildUpon().fragment(null).build(); }
+
+    /** Opens a PDF in the app's own reader at the homework's page, and any other file in the phone's app for it. */
+    static void open(Activity a, String book, Store.Task task) {
+        Uri file = address(book);
+        if (nameNow(a, file) != null && "application/pdf".equals(type(a, file, name(book)))) {
+            a.startActivity(new Intent(a, ReaderActivity.class).putExtra("book", book).putExtra("id", task.id)
+                    .putExtra("page", Pages.printedPage(task.text)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        } else {
+            openElsewhere(a, book);
+        }
+    }
+
+    static void openElsewhere(Activity a, String book) {
+        Uri file = address(book);
         if (nameNow(a, file) == null) {
             say(a, "Файл не найден: его удалили или перенесли. Прикрепи его заново.");
             return;

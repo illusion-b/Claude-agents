@@ -47,7 +47,7 @@ public class TapActivity extends Activity {
         String hint = Pages.hint(url, task.text);
         if (BookFile.is(url)) {
             Toast.makeText(a.getApplicationContext(), task.text, Toast.LENGTH_LONG).show();
-            BookFile.open(a, url);
+            BookFile.open(a, url, task);
             return;
         }
         Browser.openBook(a, Pages.at(url, task.text), task);

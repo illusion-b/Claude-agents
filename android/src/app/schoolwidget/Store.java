@@ -306,6 +306,45 @@ final class Store {
         }
     }
 
+    /** Where a file's printed pages are on the screen, and which screen was read last. Screens count from 1. */
+    static final class Place {
+        final int shift, last;
+        /** Each screen is a scan of two pages, the left one even. */
+        final boolean wide;
+        /** The person has told a page's number, so the shift is known. */
+        final boolean matched;
+
+        Place(int shift, boolean wide, boolean matched, int last) {
+            this.shift = shift;
+            this.wide = wide;
+            this.matched = matched;
+            this.last = last;
+        }
+
+        int screen(int printed) { return (wide ? printed / 2 : printed) + shift; }
+
+        /** What is printed on the screen's page or pages, or null if that is not known. */
+        String printed(int screen) {
+            int n = (screen - shift) * (wide ? 2 : 1);
+            return !matched || n < 1 ? null : wide ? n + "–" + (n + 1) : "" + n;
+        }
+    }
+
+    Place place(String book) {
+        JSONObject o = read("places").optJSONObject(book);
+        if (o == null) o = new JSONObject();
+        return new Place(o.optInt("shift"), o.optBoolean("wide"), o.optBoolean("matched"), o.optInt("last", 1));
+    }
+
+    void setPlace(String book, Place p) {
+        try {
+            JSONObject o = new JSONObject().put("shift", p.shift).put("wide", p.wide).put("matched", p.matched).put("last", p.last);
+            prefs.edit().putString("places", read("places").put(book, o).toString()).commit();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** The subject whose book was looked for last: a link shared from the browser is most likely for it. */
     String lastSubject() { return prefs.getString("lastSubject", ""); }
 

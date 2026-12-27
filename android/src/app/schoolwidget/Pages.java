@@ -205,7 +205,8 @@ final class Pages {
 
     static boolean hasPage(String homework) { return printedPage(homework) > 0; }
 
-    private static int printedPage(String homework) { return number(PAGE.matcher(homework)); }
+    /** The page that the homework names, as it is printed in the book, or 0. */
+    static int printedPage(String homework) { return number(PAGE.matcher(homework)); }
 
     private static int page(String homework) {
         int page = printedPage(homework);
