@@ -60,6 +60,12 @@ public class MainActivity extends Activity {
             }
         });
         page.addView(diary);
+        Button ai = new Button(this);
+        ai.setText("Спросить ИИ");
+        ai.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { Browser.ask(MainActivity.this, null); }
+        });
+        page.addView(ai);
         heading("Учебники");
         TextView books = new TextView(this);
         books.setText("Нажми в виджете на текст задания, и откроется книга. Галочка отмечает, что сделано.");

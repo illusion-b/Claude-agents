@@ -1,9 +1,7 @@
 package app.schoolwidget;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.widget.Toast;
 
@@ -16,6 +14,9 @@ public class TapActivity extends Activity {
         if (task != null && getIntent().getBooleanExtra("tick", false)) {
             store.toggle(task.id);
             DiaryWidget.refresh(this);
+        } else if (task != null && getIntent().getBooleanExtra("ask", false)) {
+            Browser.ask(this, "Помоги разобраться с домашним заданием. Предмет: " + task.subject + ". Задание: " + task.text
+                    + ". Объясни по шагам, как это делать. Если нужно условие из учебника, попроси у меня фото.");
         } else if (task != null && !task.done) {
             open(store, task);
         }
@@ -29,11 +30,7 @@ public class TapActivity extends Activity {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
         }
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            Toast.makeText(getApplicationContext(), task.text, Toast.LENGTH_LONG).show();
-        } catch (ActivityNotFoundException e) {
-            Toast.makeText(getApplicationContext(), "Не нашёл браузер", Toast.LENGTH_LONG).show();
-        }
+        Browser.openBook(this, url, task);
+        Toast.makeText(getApplicationContext(), task.text, Toast.LENGTH_LONG).show();
     }
 }

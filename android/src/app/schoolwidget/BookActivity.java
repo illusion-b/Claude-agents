@@ -49,6 +49,12 @@ public class BookActivity extends Activity {
 
         final List<String> subjects = store.subjects();
         String shared = Intent.ACTION_SEND.equals(getIntent().getAction()) ? link(getIntent().getStringExtra(Intent.EXTRA_TEXT)) : null;
+        // The button in the app's browser brings the address of the open page.
+        if (shared == null && getIntent().getData() != null) shared = link(getIntent().getDataString());
+        if (shared != null && Browser.isGemini(shared)) {
+            shared = null;
+            say("Это страница Gemini. Сначала открой в нём саму книгу");
+        }
         subject = b != null ? b.getString("subject") : getIntent().getStringExtra("subject");
         if (subject == null) subject = store.lastSubject();
         if (!subject.isEmpty() && !subjects.contains(subject)) subjects.add(0, subject);
@@ -64,9 +70,16 @@ public class BookActivity extends Activity {
         choice.setSelection(subjects.indexOf(subject));
         page.addView(choice);
         text("\n1. Сфотографируй первую страницу, где название, авторы, издательство и год. "
-                + "Фото с вопросом уйдёт в Gemini.");
+                + "Фото с вопросом уйдёт в приложение Gemini. Или открой ИИ прямо здесь и приложи фото там.");
         button("Сфотографировать и спросить Gemini", new View.OnClickListener() {
             @Override public void onClick(View v) { photo(); }
+        });
+        button("Спросить ИИ прямо здесь", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Вопрос", question(subject)));
+                say("Вопрос скопирован. Вставь его и приложи фото");
+                Browser.findBook(BookActivity.this, subject);
+            }
         });
         button("Выбрать готовое фото", new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -74,7 +87,8 @@ public class BookActivity extends Activity {
             }
         });
         text("\n2. Открой ссылку из ответа и проверь, та ли это книга. ИИ может ошибиться.");
-        text("\n3. Скопируй ссылку и вставь сюда. Или в браузере нажми «Поделиться» и выбери «Школьный виджет».");
+        text("\n3. На странице книги нажми «+» вверху. Если его нет, нажми «Поделиться» и выбери «Умный Э-Кундолук» "
+                + "или вставь ссылку сюда.");
         link = new EditText(this);
         link.setHint("https://…");
         link.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
