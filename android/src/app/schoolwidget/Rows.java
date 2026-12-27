@@ -34,7 +34,7 @@ final class Rows {
         boolean known = store.isSynced(Plan.key(day));
         int none = 0;
         List<Object> rows = new ArrayList<Object>();
-        for (Plan.Lesson l : Plan.parse(store.week()[Plan.weekday(day)])) {
+        for (Plan.Lesson l : Plan.parse(store.lessons(day))) {
             rows.add(l);
             if (known && !given.contains(l.name.toLowerCase())) none++;
             for (int i = 0; i < tasks.size(); ) {

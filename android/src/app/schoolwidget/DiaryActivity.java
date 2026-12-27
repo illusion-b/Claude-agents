@@ -38,7 +38,7 @@ public class DiaryActivity extends Activity {
         page.removeAllViews();
         if (new Account(this).exists()) {
             long at = new Store(this).syncedAt();
-            text("Вход выполнен. Домашка загружается сама примерно раз в час."
+            text("Вход выполнен. Расписание и домашка загружаются сами примерно раз в час."
                     + (at == 0 ? "" : "\nПоследний раз: " + new SimpleDateFormat("d.MM HH:mm", Locale.ROOT).format(new Date(at))));
             button("Обновить сейчас", new View.OnClickListener() {
                 @Override public void onClick(View v) { run(null, null); }
@@ -47,7 +47,7 @@ public class DiaryActivity extends Activity {
                 @Override public void onClick(View v) {
                     new Account(DiaryActivity.this).clear();
                     new Store(DiaryActivity.this).forgetRemote();
-                    message = "Логин, пароль и загруженная домашка удалены с телефона";
+                    message = "Логин, пароль и всё загруженное удалены с телефона";
                     DiaryWidget.refresh(DiaryActivity.this);
                     show();
                 }
@@ -55,7 +55,7 @@ public class DiaryActivity extends Activity {
         } else {
             text("Логин и пароль ученика от e-Күндөлүк. Они отправляются только на сервер дневника "
                     + "kundoluk.edu.gov.kg и хранятся на этом телефоне в зашифрованном виде, "
-                    + "чтобы домашка обновлялась сама.");
+                    + "чтобы расписание и домашка обновлялись сами.");
             final EditText user = field("Логин", InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
             final EditText password = field("Пароль", InputType.TYPE_TEXT_VARIATION_PASSWORD);
             button("Войти", new View.OnClickListener() {

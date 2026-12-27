@@ -14,7 +14,7 @@ import java.util.List;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Loads homework about once an hour, while the person is signed in. */
+/** Loads the schedule and homework about once an hour, while the person is signed in. */
 public class DiarySync extends JobService {
     private static final int JOB = 2;
     private static final long FRESH = 60 * 60 * 1000;
@@ -51,6 +51,7 @@ public class DiarySync extends JobService {
             lessons = load(token, from);
         }
         Store store = new Store(c);
+        store.setDiaryDays(Diary.days(lessons));
         List<Store.Task> tasks = Diary.homework(lessons, store.week());
         store.replaceRemote(tasks, Plan.key(from), Plan.key(Plan.plus(from, 20)));
         return tasks.size();

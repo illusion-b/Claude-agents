@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private Store store;
     private LinearLayout page;
     private LinearLayout taskList;
+    private LinearLayout schedule;
     private Calendar due;
 
     @Override protected void onCreate(Bundle b) {
@@ -61,10 +62,9 @@ public class MainActivity extends Activity {
         heading("Вид");
         buildFrameButton();
         heading("Расписание");
-        TextView hint = new TextView(this);
-        hint.setText("Один урок на строку, время по желанию:\n14:40-15:20 Алгебра");
-        page.addView(hint);
-        for (int i = 0; i < 7; i++) buildDay(i);
+        schedule = new LinearLayout(this);
+        schedule.setOrientation(LinearLayout.VERTICAL);
+        page.addView(schedule);
         TextView source = new TextView(this);
         source.setText("Погода в городе Манас: Open-Meteo.com");
         source.setPadding(0, dp(24), 0, 0);
@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         showTasks();
+        showSchedule();
     }
 
     private void buildTaskForm() {
@@ -179,16 +180,60 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void showSchedule() {
+        schedule.removeAllViews();
+        if (store.hasDiaryWeek()) {
+            option("Брать из электронного дневника", store.useDiaryWeek(), new CompoundButton.OnCheckedChangeListener() {
+                @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                    store.setUseDiaryWeek(on);
+                    showSchedule();
+                }
+            });
+        }
+        if (!store.hasDiaryWeek() || !store.useDiaryWeek()) {
+            TextView hint = new TextView(this);
+            hint.setText("Один урок на строку, время по желанию:\n14:40-15:20 Алгебра");
+            schedule.addView(hint);
+            for (int i = 0; i < 7; i++) buildDay(i);
+            return;
+        }
+        String[] week = store.week();
+        String all = android.text.TextUtils.join("\n", week);
+        if (all.contains(" ИРР") && all.contains(" ЧИО")) {
+            option("Поменять местами ИРР и ЧИО", store.swap(), new CompoundButton.OnCheckedChangeListener() {
+                @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                    store.setSwap(on);
+                    showSchedule();
+                }
+            });
+        }
+        for (int i = 0; i < 7; i++) {
+            if (week[i].isEmpty()) continue;
+            TextView t = new TextView(this);
+            t.setText(DAYS[i] + "\n" + week[i]);
+            t.setPadding(0, dp(12), 0, 0);
+            schedule.addView(t);
+        }
+    }
+
+    private void option(String label, boolean on, CompoundButton.OnCheckedChangeListener l) {
+        CheckBox b = new CheckBox(this);
+        b.setText(label);
+        b.setChecked(on);
+        b.setOnCheckedChangeListener(l);
+        schedule.addView(b);
+    }
+
     private void buildDay(final int day) {
         TextView label = new TextView(this);
         label.setText(DAYS[day]);
         label.setPadding(0, dp(12), 0, 0);
-        page.addView(label);
+        schedule.addView(label);
         final EditText edit = new EditText(this);
         edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        edit.setText(store.week()[day]);
+        edit.setText(store.ownWeek()[day]);
         edit.setSaveEnabled(false);
-        page.addView(edit);
+        schedule.addView(edit);
         edit.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}

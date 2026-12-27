@@ -84,14 +84,44 @@ final class Diary {
         return new ArrayList<Store.Task>(out.values());
     }
 
+    /** Lessons by date, in the form that the schedule is typed in: "14:40-15:20 Алгебра". */
+    static java.util.SortedMap<String, String> days(List<JSONObject> lessons) {
+        java.util.SortedMap<String, java.util.SortedSet<String>> lines = new java.util.TreeMap<String, java.util.SortedSet<String>>();
+        for (JSONObject l : lessons) {
+            JSONObject s = l.optJSONObject("subject");
+            String date = day(l);
+            if (date.isEmpty() || s == null) continue;
+            String name = text(s, "nameRu");
+            name = subject(name.isEmpty() ? text(s, "name") : name, new String[0]);
+            String start = time(text(l, "startTime"));
+            String end = time(text(l, "endTime"));
+            if (name.isEmpty()) continue;
+            if (!lines.containsKey(date)) lines.put(date, new java.util.TreeSet<String>());
+            lines.get(date).add((start.isEmpty() ? "" : start + (end.isEmpty() ? "" : "-" + end) + " ") + name);
+        }
+        java.util.SortedMap<String, String> out = new java.util.TreeMap<String, String>();
+        for (Map.Entry<String, java.util.SortedSet<String>> d : lines.entrySet()) {
+            StringBuilder b = new StringBuilder();
+            for (String line : d.getValue()) b.append(b.length() == 0 ? "" : "\n").append(line);
+            out.put(d.getKey(), b.toString());
+        }
+        return out;
+    }
+
+    /** "8:00:00" as "08:00". */
+    private static String time(String t) {
+        String[] p = t.split(":");
+        return p.length < 2 || !p[0].matches("\\d{1,2}") || !p[1].matches("\\d{2}") ? "" : (p[0].length() == 1 ? "0" : "") + p[0] + ":" + p[1];
+    }
+
     /** The name that the person's own schedule uses for a subject. */
     static String subject(String name, String[] ownWeek) {
-        String n = name.trim();
+        String n = clean(name).replaceAll("\\s*\\(.*$", "");
         if (n.toLowerCase().startsWith("история развития рел")) n = "ИРР";
         if (n.equalsIgnoreCase("Человек и общество")) n = "ЧИО";
         for (String day : ownWeek) {
             for (Plan.Lesson l : Plan.parse(day)) {
-                if (n.equalsIgnoreCase(l.name) || n.toLowerCase().startsWith(l.name.toLowerCase() + " (")) return l.name;
+                if (n.equalsIgnoreCase(l.name)) return l.name;
             }
         }
         return n;

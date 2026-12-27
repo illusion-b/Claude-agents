@@ -22,7 +22,7 @@ final class Store {
         boolean remote;
     }
 
-    /** Shown until the person edits that day. */
+    /** The first owner's own schedule: earlier versions showed it, so an update keeps it. New installs start empty. */
     private static final String[] PRESET = {
         "14:40-15:20 Алгебра\n"
                 + "15:25-16:05 Алгебра\n"
@@ -65,11 +65,92 @@ final class Store {
 
     private final SharedPreferences prefs;
 
-    Store(Context c) { prefs = c.getSharedPreferences("diary", Context.MODE_PRIVATE); }
+    Store(Context c) {
+        prefs = c.getSharedPreferences("diary", Context.MODE_PRIVATE);
+        if (prefs.contains("v2")) return;
+        SharedPreferences.Editor e = prefs.edit().putBoolean("v2", true);
+        if (!prefs.getAll().isEmpty() || updated(c)) {
+            for (int i = 0; i < 7; i++) if (!prefs.contains("day" + i)) e.putString("day" + i, PRESET[i]);
+            e.putBoolean("swap", true);
+        }
+        e.commit();
+    }
 
+    private static boolean updated(Context c) {
+        try {
+            android.content.pm.PackageInfo p = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return p.firstInstallTime != p.lastUpdateTime;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Whether the diary has given us a schedule. */
+    boolean hasDiaryWeek() { return prefs.contains("diaryWeek"); }
+
+    boolean useDiaryWeek() { return prefs.getBoolean("useDiaryWeek", true); }
+
+    void setUseDiaryWeek(boolean on) { prefs.edit().putBoolean("useDiaryWeek", on).commit(); }
+
+    /** ИРР and ЧИО are taught in each other's place, while the diary has them the other way round. */
+    boolean swap() { return prefs.getBoolean("swap", false); }
+
+    void setSwap(boolean on) { prefs.edit().putBoolean("swap", on).commit(); }
+
+    /** The lessons of one day, one per line: the diary's own for that date, else its usual week, else by hand. */
+    String lessons(java.util.Calendar day) {
+        if (!hasDiaryWeek() || !useDiaryWeek()) return ownWeek()[Plan.weekday(day)];
+        String key = Plan.key(day);
+        return swapped(isSynced(key) ? read("diaryDays").optString(key, "") : read("diaryWeek").optString("" + Plan.weekday(day), ""));
+    }
+
+    /** The usual week, from the same source. */
     String[] week() {
+        if (!hasDiaryWeek() || !useDiaryWeek()) return ownWeek();
         String[] w = new String[7];
-        for (int i = 0; i < 7; i++) w[i] = prefs.getString("day" + i, PRESET[i]);
+        for (int i = 0; i < 7; i++) w[i] = swapped(read("diaryWeek").optString("" + i, ""));
+        return w;
+    }
+
+    private String swapped(String lessons) {
+        if (!swap()) return lessons;
+        StringBuilder b = new StringBuilder();
+        for (String l : lessons.split("\n")) {
+            if (l.endsWith(" ИРР")) l = l.substring(0, l.length() - 3) + "ЧИО";
+            else if (l.endsWith(" ЧИО")) l = l.substring(0, l.length() - 3) + "ИРР";
+            b.append(l).append('\n');
+        }
+        return b.toString().trim();
+    }
+
+    private JSONObject read(String key) {
+        try {
+            return new JSONObject(prefs.getString(key, "{}"));
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Days by date. A later date with lessons becomes the usual one for its day of the week. */
+    void setDiaryDays(java.util.SortedMap<String, String> days) {
+        if (days.isEmpty()) return;
+        JSONObject week = read("diaryWeek");
+        try {
+            for (java.util.Map.Entry<String, String> d : days.entrySet()) {
+                String[] p = d.getKey().split("-");
+                java.util.Calendar c = new java.util.GregorianCalendar(Integer.parseInt(p[0]), Integer.parseInt(p[1]) - 1, Integer.parseInt(p[2]));
+                week.put("" + Plan.weekday(c), d.getValue());
+            }
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+        prefs.edit().putString("diaryDays", new JSONObject(days).toString()).putString("diaryWeek", week.toString()).commit();
+    }
+
+    /** The schedule typed in by hand. */
+    String[] ownWeek() {
+        String[] w = new String[7];
+        for (int i = 0; i < 7; i++) w[i] = prefs.getString("day" + i, "");
         return w;
     }
 
@@ -118,7 +199,7 @@ final class Store {
     }
 
     /** When homework was last loaded, 0 for never. */
-    long syncedAt() { return prefs.contains("syncedTo") ? prefs.getLong("syncedAt", 0) : 0; }
+    long syncedAt() { return prefs.contains("syncedTo") && prefs.contains("diaryRead") ? prefs.getLong("syncedAt", 0) : 0; }
 
     /** Whether the diary was read for this day, so that no homework means that none is written there. */
     boolean isSynced(String date) {
@@ -141,7 +222,7 @@ final class Store {
             }
             save(all);
             prefs.edit().putLong("syncedAt", System.currentTimeMillis())
-                    .putString("syncedFrom", from).putString("syncedTo", to).commit();
+                    .putBoolean("diaryRead", true).putString("syncedFrom", from).putString("syncedTo", to).commit();
         }
     }
 
@@ -150,7 +231,8 @@ final class Store {
             List<Task> all = tasks();
             for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).remote) all.remove(i);
             save(all);
-            prefs.edit().remove("syncedAt").remove("syncedFrom").remove("syncedTo").commit();
+            prefs.edit().remove("syncedAt").remove("syncedFrom").remove("syncedTo")
+                    .remove("diaryDays").remove("diaryWeek").commit();
         }
     }
 
