@@ -18,6 +18,8 @@ final class Store {
         String subject;
         String text;
         boolean done;
+        /** Loaded from the online diary. */
+        boolean remote;
     }
 
     /** Shown until the person edits that day. */
@@ -89,6 +91,7 @@ final class Store {
                 t.subject = o.getString("subject");
                 t.text = o.getString("text");
                 t.done = o.getBoolean("done");
+                t.remote = o.optBoolean("remote");
                 out.add(t);
             }
         } catch (JSONException e) {
@@ -105,7 +108,8 @@ final class Store {
         try {
             for (Task t : tasks) {
                 a.put(new JSONObject().put("id", t.id).put("date", t.date)
-                        .put("subject", t.subject).put("text", t.text).put("done", t.done));
+                        .put("subject", t.subject).put("text", t.text).put("done", t.done)
+                        .put("remote", t.remote));
             }
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -113,27 +117,64 @@ final class Store {
         prefs.edit().putString("tasks", a.toString()).commit();
     }
 
+    /** When homework was last loaded, 0 for never. */
+    long syncedAt() { return prefs.getLong("syncedAt", 0); }
+
+    /** Swaps the loaded homework of these days for the new one. Ticks and the person's own tasks stay. */
+    void replaceRemote(List<Task> fresh, String from, String to) {
+        synchronized (Store.class) {
+            List<Task> all = new ArrayList<Task>();
+            java.util.Set<Long> done = new java.util.HashSet<Long>();
+            for (Task t : tasks()) {
+                if (!t.remote) all.add(t);
+                else if (t.done) done.add(t.id);
+                if (t.remote && t.date.compareTo(to) > 0) all.add(t);
+            }
+            for (Task t : fresh) {
+                t.done = done.contains(t.id);
+                if (t.date.compareTo(from) >= 0 && t.date.compareTo(to) <= 0) all.add(t);
+            }
+            save(all);
+            prefs.edit().putLong("syncedAt", System.currentTimeMillis()).commit();
+        }
+    }
+
+    void forgetRemote() {
+        synchronized (Store.class) {
+            List<Task> all = tasks();
+            for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).remote) all.remove(i);
+            save(all);
+            prefs.edit().remove("syncedAt").commit();
+        }
+    }
+
     void add(String date, String subject, String text) {
-        List<Task> all = tasks();
-        Task t = new Task();
-        t.id = System.currentTimeMillis();
-        t.date = date;
-        t.subject = subject;
-        t.text = text;
-        all.add(t);
-        save(all);
+        synchronized (Store.class) {
+            List<Task> all = tasks();
+            Task t = new Task();
+            t.id = System.currentTimeMillis();
+            t.date = date;
+            t.subject = subject;
+            t.text = text;
+            all.add(t);
+            save(all);
+        }
     }
 
     void toggle(long id) {
-        List<Task> all = tasks();
-        for (Task t : all) if (t.id == id) t.done = !t.done;
-        save(all);
+        synchronized (Store.class) {
+            List<Task> all = tasks();
+            for (Task t : all) if (t.id == id) t.done = !t.done;
+            save(all);
+        }
     }
 
     void remove(long id) {
-        List<Task> all = tasks();
-        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).id == id) all.remove(i);
-        save(all);
+        synchronized (Store.class) {
+            List<Task> all = tasks();
+            for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).id == id) all.remove(i);
+            save(all);
+        }
     }
 
     /** The widget shows today. A day picked with its arrows holds only until midnight. */

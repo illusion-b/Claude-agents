@@ -43,6 +43,7 @@ public class DiaryWidget extends AppWidgetProvider {
         if (ids.length > 0) {
             wakeAtMidnight(c);
             Weather.ensure(c);
+            DiarySync.ensure(c);
         }
     }
 
@@ -63,6 +64,7 @@ public class DiaryWidget extends AppWidgetProvider {
         if (ids.length > 0) {
             wakeAtMidnight(c);
             Weather.ensure(c);
+            DiarySync.ensure(c);
         }
     }
 

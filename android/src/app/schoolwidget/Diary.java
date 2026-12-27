@@ -5,128 +5,113 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Iterator;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.json.JSONTokener;
 
-/**
- * Finds out how the e-Күндөлүк server answers. The report has field names and value patterns only
- * ("Алгебра" becomes "Aaaaaaa"), so that it can be shared. Nothing is stored.
- */
+/** Reads homework from the e-Күндөлүк server, the way its own app does. Unofficial: it may change. */
 final class Diary {
-    static final String BASE = "https://kundoluk.edu.gov.kg/api";
+    static String base = "https://kundoluk.edu.gov.kg/api";
 
-    private static final class Reply {
-        int status;
-        String body;
-    }
+    /** The server does not accept the token, or the login and password. */
+    static final class AuthException extends Exception {}
 
     private Diary() {}
 
-    static String check(String base, String user, String password, Calendar today) {
-        StringBuilder out = new StringBuilder();
-        try {
-            JSONObject login = new JSONObject().put("username", user).put("password", password).put("device", "android");
-            Reply r = request(base + "/auth/loginStudent", login.toString(), null);
-            String token = report(out, "loginStudent", r);
-            if (r.status / 100 != 2 || token == null) return out.append("\nВход не удался").toString();
-            Calendar monday = Plan.plus(today, -Plan.weekday(today) - 7);
-            String range = "?start_date=" + Plan.key(monday) + "&end_date=" + Plan.key(Plan.plus(monday, 5));
-            String[] paths = {"/student/gradebook/list" + range, "/student/homework/list?term_no=2"};
-            for (String p : paths) report(out, p, request(base + p, null, token));
-        } catch (IOException e) {
-            out.append("\nНет связи: ").append(e.getClass().getSimpleName());
-        } catch (JSONException e) {
-            throw new IllegalStateException(e);
-        }
-        return out.toString();
+    static String login(String user, String password) throws IOException, JSONException, AuthException {
+        JSONObject body = new JSONObject().put("username", user).put("password", password).put("device", "android");
+        String token = new JSONObject(request("/auth/loginStudent", body.toString(), null)).optString("token", "");
+        if (token.isEmpty() || token.equals("null")) throw new AuthException();
+        return token;
     }
 
-    /** Adds the shape of the reply, and returns the token if there is one. */
-    private static String report(StringBuilder out, String name, Reply r) {
-        out.append("\n== ").append(name).append(" → ").append(r.status).append('\n');
-        try {
-            Object json = new JSONTokener(r.body).nextValue();
-            if (!(json instanceof JSONObject || json instanceof JSONArray)) throw new JSONException("no JSON");
-            shape(out, json, 1);
-            return token(json);
-        } catch (JSONException e) {
-            out.append("не JSON, длина ").append(r.body.length()).append('\n');
-            return null;
-        }
-    }
-
-    private static void shape(StringBuilder out, Object o, int depth) throws JSONException {
-        if (o instanceof JSONArray) {
-            JSONArray a = (JSONArray) o;
-            out.append("[] × ").append(a.length()).append('\n');
-            if (a.length() > 0) {
-                indent(out, depth).append("- ");
-                shape(out, merged(a), depth + 1);
-            }
-        } else if (o instanceof JSONObject) {
-            out.append("{}\n");
-            JSONObject j = (JSONObject) o;
-            for (Iterator<String> i = j.keys(); i.hasNext(); ) {
-                String k = i.next();
-                indent(out, depth).append(k.matches("[A-Za-z_]+") ? k : mask(k)).append(": ");
-                shape(out, j.get(k), depth + 1);
-            }
-        } else {
-            out.append(o instanceof String ? '"' + mask((String) o) + '"' : o == JSONObject.NULL ? "null"
-                    : o instanceof Boolean ? "bool" : "число").append('\n');
-        }
-    }
-
-    private static StringBuilder indent(StringBuilder out, int depth) {
-        for (int i = 0; i < depth; i++) out.append("  ");
+    /** Lessons of the week that starts on this Monday. */
+    static List<JSONObject> week(String token, Calendar monday) throws IOException, JSONException, AuthException {
+        JSONArray a = new JSONObject(request("/student/gradebook/list?start_date=" + Plan.key(monday)
+                + "&end_date=" + Plan.key(Plan.plus(monday, 5)), null, token)).optJSONArray("actionResult");
+        List<JSONObject> out = new ArrayList<JSONObject>();
+        for (int i = 0; a != null && i < a.length(); i++) out.add(a.getJSONObject(i));
         return out;
     }
 
-    /** One item that stands for all: each field with the first value that says something. */
-    private static Object merged(JSONArray a) throws JSONException {
-        JSONObject all = new JSONObject();
-        for (int i = 0; i < a.length(); i++) {
-            if (!(a.get(i) instanceof JSONObject)) return a.get(0);
-            JSONObject o = a.getJSONObject(i);
-            for (Iterator<String> k = o.keys(); k.hasNext(); ) {
-                String key = k.next();
-                if (empty(all.opt(key))) all.put(key, o.get(key));
+    /**
+     * What is due for each lesson. "lastTask" is what was set before that lesson; where the server leaves it
+     * out, it is the "task" of the lesson before it in the same subject.
+     */
+    static List<Store.Task> homework(List<JSONObject> lessons, String[] ownWeek) {
+        List<JSONObject> sorted = new ArrayList<JSONObject>(lessons);
+        Collections.sort(sorted, new Comparator<JSONObject>() {
+            @Override public int compare(JSONObject a, JSONObject b) { return order(a).compareTo(order(b)); }
+        });
+        Map<String, Store.Task> out = new java.util.LinkedHashMap<String, Store.Task>();
+        Map<String, JSONObject> set = new HashMap<String, JSONObject>();
+        Map<String, String> setOn = new HashMap<String, String>();
+        for (JSONObject l : sorted) {
+            String date = day(l);
+            JSONObject s = l.optJSONObject("subject");
+            if (date.isEmpty() || s == null) continue;
+            String name = text(s, "nameRu");
+            if (name.isEmpty()) name = text(s, "name");
+            JSONObject due = l.optJSONObject("lastTask");
+            if (due != null && (clean(text(due, "name")).isEmpty() || day(due).compareTo(date) >= 0)) due = null;
+            if (due == null && setOn.containsKey(name) && setOn.get(name).compareTo(date) < 0) due = set.get(name);
+            if (due != null) {
+                Store.Task t = new Store.Task();
+                t.date = date;
+                t.subject = subject(name, ownWeek);
+                t.text = clean(text(due, "name"));
+                t.remote = true;
+                String key = date + "|" + name + "|" + t.text;
+                t.id = java.util.UUID.nameUUIDFromBytes(key.getBytes()).getMostSignificantBits();
+                out.put(key, t);
+            }
+            JSONObject task = l.optJSONObject("task");
+            if (task != null && !clean(text(task, "name")).isEmpty()) {
+                set.put(name, task);
+                setOn.put(name, date);
+            } else if (!date.equals(setOn.get(name))) {
+                set.remove(name);
+                setOn.remove(name);
             }
         }
-        return all;
+        return new ArrayList<Store.Task>(out.values());
     }
 
-    private static boolean empty(Object o) {
-        return o == null || o == JSONObject.NULL || "".equals(o) || o instanceof JSONArray && ((JSONArray) o).length() == 0;
-    }
-
-    static String mask(String s) {
-        StringBuilder b = new StringBuilder();
-        for (int i = 0; i < s.length() && i < 30; i++) {
-            char c = s.charAt(i);
-            b.append(Character.isDigit(c) ? '0' : Character.isUpperCase(c) ? 'A' : Character.isLetter(c) ? 'a' : c);
+    /** The name that the person's own schedule uses for a subject. */
+    static String subject(String name, String[] ownWeek) {
+        String n = name.trim();
+        if (n.toLowerCase().startsWith("история развития рел")) n = "ИРР";
+        if (n.equalsIgnoreCase("Человек и общество")) n = "ЧИО";
+        for (String day : ownWeek) {
+            for (Plan.Lesson l : Plan.parse(day)) {
+                if (n.equalsIgnoreCase(l.name) || n.toLowerCase().startsWith(l.name.toLowerCase() + " (")) return l.name;
+            }
         }
-        return b.toString();
+        return n;
     }
 
-    private static String token(Object o) throws JSONException {
-        if (!(o instanceof JSONObject)) return null;
-        JSONObject j = (JSONObject) o;
-        String[] names = {"token", "accessToken", "access_token"};
-        for (String n : names) if (j.opt(n) instanceof String) return j.getString(n);
-        for (Iterator<String> i = j.keys(); i.hasNext(); ) {
-            String t = token(j.get(i.next()));
-            if (t != null) return t;
-        }
-        return null;
+    private static String order(JSONObject l) { return day(l) + " " + text(l, "startTime"); }
+
+    private static String day(JSONObject o) {
+        String d = text(o, "lessonDay");
+        return d.length() < 10 ? "" : d.substring(0, 10);
     }
 
-    private static Reply request(String url, String body, String token) throws IOException {
-        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+    private static String text(JSONObject o, String key) { return o.isNull(key) ? "" : o.optString(key, ""); }
+
+    private static String clean(String s) {
+        return s.replaceAll("<[^>]{1,200}>", " ").replace("&nbsp;", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    private static String request(String path, String body, String token) throws IOException, AuthException {
+        HttpURLConnection h = (HttpURLConnection) new URL(base + path).openConnection();
         h.setConnectTimeout(15000);
         h.setReadTimeout(20000);
         h.setInstanceFollowRedirects(false);
@@ -138,14 +123,15 @@ final class Diary {
                 h.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 h.getOutputStream().write(body.getBytes("UTF-8"));
             }
-            Reply r = new Reply();
-            r.status = h.getResponseCode();
-            InputStream in = r.status >= 400 ? h.getErrorStream() : h.getInputStream();
+            int status = h.getResponseCode();
+            // At sign-in 403 says nothing about the password: it can be a block of the network, such as a VPN.
+            if (status == 401 || status == (body == null ? 403 : 400)) throw new AuthException();
+            if (status != 200) throw new IOException("HTTP " + status);
+            InputStream in = h.getInputStream();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
-            for (int n; in != null && (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-            r.body = out.toString("UTF-8");
-            return r;
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            return out.toString("UTF-8");
         } finally {
             h.disconnect();
         }

@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
         taskList.setOrientation(LinearLayout.VERTICAL);
         page.addView(taskList);
         Button diary = new Button(this);
-        diary.setText("Проверка дневника");
+        diary.setText("Электронный дневник");
         diary.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new android.content.Intent(MainActivity.this, DiaryActivity.class));
@@ -149,7 +149,9 @@ public class MainActivity extends Activity {
 
     private void showTasks() {
         taskList.removeAllViews();
+        String today = Plan.key(Calendar.getInstance());
         for (final Store.Task t : store.tasks()) {
+            if (t.remote && t.date.compareTo(today) < 0) continue;
             CheckBox box = new CheckBox(this);
             box.setText(t.date.substring(8) + "." + t.date.substring(5, 7) + "  "
                     + (t.subject.isEmpty() ? "" : t.subject + ": ") + t.text);
@@ -161,7 +163,7 @@ public class MainActivity extends Activity {
                     changed();
                 }
             });
-            box.setOnLongClickListener(new View.OnLongClickListener() {
+            if (!t.remote) box.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override public boolean onLongClick(View v) {
                     new AlertDialog.Builder(MainActivity.this).setMessage("Удалить задание?")
                             .setPositiveButton("Удалить", new DialogInterface.OnClickListener() {

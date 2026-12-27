@@ -34,7 +34,7 @@ public class Weather extends JobService {
         long age = System.currentTimeMillis() - prefs(c).getLong("at", 0);
         if (age >= 0 && age < FRESH) return;
         JobScheduler s = c.getSystemService(JobScheduler.class);
-        if (!s.getAllPendingJobs().isEmpty()) return;
+        for (JobInfo j : s.getAllPendingJobs()) if (j.getId() == JOB) return;
         s.schedule(new JobInfo.Builder(JOB, new ComponentName(c, Weather.class))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build());
     }

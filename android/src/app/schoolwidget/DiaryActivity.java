@@ -1,8 +1,6 @@
 package app.schoolwidget;
 
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
@@ -11,74 +9,116 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
+import java.io.IOException;
+import java.text.SimpleDateFormat;
 import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
 
-/** Sign-in to the online diary, for now only to see how it answers. */
+/** Sign-in to the online diary. */
 public class DiaryActivity extends Activity {
+    private LinearLayout page;
+    private String message = "";
+    private boolean busy;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        setTitle("Проверка дневника");
-        LinearLayout page = new LinearLayout(this);
+        setTitle("Электронный дневник");
+        page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         int pad = Math.round(16 * getResources().getDisplayMetrics().density);
         page.setPadding(pad, pad, pad, pad);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(page);
         setContentView(scroll);
+        show();
+    }
 
-        TextView about = new TextView(this);
-        about.setText("Логин и пароль ученика от e-Күндөлүк. Они уйдут только на сервер дневника kundoluk.edu.gov.kg "
-                + "и нигде не сохранятся. В отчёте буквы и цифры заменены на «а» и «0».");
-        page.addView(about);
-        final EditText user = new EditText(this);
-        user.setHint("Логин");
-        user.setSaveEnabled(false);
-        user.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-        page.addView(user);
-        final EditText password = new EditText(this);
-        password.setHint("Пароль");
-        password.setSaveEnabled(false);
-        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        page.addView(password);
-        final Button go = new Button(this);
-        go.setText("Проверить");
-        page.addView(go);
-        final Button copy = new Button(this);
-        copy.setText("Скопировать отчёт");
-        copy.setVisibility(View.GONE);
-        page.addView(copy);
-        final TextView report = new TextView(this);
-        report.setTextIsSelectable(true);
-        page.addView(report);
+    private void show() {
+        page.removeAllViews();
+        if (new Account(this).exists()) {
+            long at = new Store(this).syncedAt();
+            text("Вход выполнен. Домашка загружается сама примерно раз в час."
+                    + (at == 0 ? "" : "\nПоследний раз: " + new SimpleDateFormat("d.MM HH:mm", Locale.ROOT).format(new Date(at))));
+            button("Обновить сейчас", new View.OnClickListener() {
+                @Override public void onClick(View v) { run(null, null); }
+            });
+            button("Выйти", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    new Account(DiaryActivity.this).clear();
+                    new Store(DiaryActivity.this).forgetRemote();
+                    message = "Логин, пароль и загруженная домашка удалены с телефона";
+                    DiaryWidget.refresh(DiaryActivity.this);
+                    show();
+                }
+            });
+        } else {
+            text("Логин и пароль ученика от e-Күндөлүк. Они отправляются только на сервер дневника "
+                    + "kundoluk.edu.gov.kg и хранятся на этом телефоне в зашифрованном виде, "
+                    + "чтобы домашка обновлялась сама.");
+            final EditText user = field("Логин", InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+            final EditText password = field("Пароль", InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            button("Войти", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    String u = user.getText().toString().trim();
+                    String p = password.getText().toString();
+                    if (!u.isEmpty() && !p.isEmpty()) run(u, p);
+                }
+            });
+        }
+        text(message);
+    }
 
-        go.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                final String u = user.getText().toString().trim();
-                final String p = password.getText().toString();
-                if (u.isEmpty() || p.isEmpty()) return;
-                go.setEnabled(false);
-                copy.setVisibility(View.GONE);
-                report.setText("Проверяю…");
-                new Thread() {
+    /** Signs in first when there is a login, then loads. */
+    private void run(final String user, final String password) {
+        if (busy) return;
+        busy = true;
+        text("Загружаю…");
+        new Thread() {
+            @Override public void run() {
+                String m;
+                try {
+                    if (user != null) new Account(DiaryActivity.this).save(user, password, Diary.login(user, password));
+                    m = "Готово. Заданий загружено: " + DiarySync.sync(DiaryActivity.this, Calendar.getInstance());
+                } catch (Diary.AuthException e) {
+                    m = "Дневник не принял логин или пароль";
+                } catch (IOException e) {
+                    m = "Нет связи с дневником (" + e.getClass().getSimpleName() + "). Попробуй позже или без VPN";
+                } catch (Exception e) {
+                    m = "Не получилось (" + e.getClass().getSimpleName() + ")";
+                }
+                final String result = m;
+                runOnUiThread(new Runnable() {
                     @Override public void run() {
-                        final String result = Diary.check(Diary.BASE, u, p, Calendar.getInstance());
-                        runOnUiThread(new Runnable() {
-                            @Override public void run() {
-                                go.setEnabled(true);
-                                copy.setVisibility(View.VISIBLE);
-                                report.setText(result);
-                            }
-                        });
+                        busy = false;
+                        message = result;
+                        DiaryWidget.refresh(DiaryActivity.this);
+                        show();
                     }
-                }.start();
+                });
             }
-        });
-        copy.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Отчёт", report.getText()));
-                Toast.makeText(DiaryActivity.this, "Скопировано", Toast.LENGTH_SHORT).show();
-            }
-        });
+        }.start();
+    }
+
+    private void text(String s) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        page.addView(t);
+    }
+
+    private void button(String s, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(s);
+        b.setOnClickListener(l);
+        page.addView(b);
+    }
+
+    private EditText field(String hint, int kind) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setSaveEnabled(false);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | kind);
+        page.addView(e);
+        return e;
     }
 }
