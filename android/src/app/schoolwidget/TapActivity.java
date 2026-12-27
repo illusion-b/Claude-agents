@@ -53,15 +53,11 @@ public class TapActivity extends Activity {
             search = Reading.topicSearch(task.subject, task.text, task.topic);
             // A file is there without the net, so a paragraph alone opens it.
             if (search == null && !attached) search = Reading.plainSearch(task.subject, task.text);
-        } else if (!placed && (numbered || !paged)) {
-            search = Reading.missingSearch(task.subject, task.text, numbered);
-            if (search != null) {
-                show(this, search, task);
-                return;
-            }
         }
+        boolean missing = !placed && (numbered || !paged);
+        if (search == null && missing && !Reading.isLiterature(task.subject)) search = Reading.missingSearch(task.subject, task.text, numbered);
         // A page is for a book of one's own: the Kyrgyz one, a file, or one from the Ushinsky library. The other links are to books that differ from the school's.
-        if (search != null && (books.isEmpty() || !paged || !(kyrgyz || own))) {
+        if (search != null && (books.isEmpty() || missing || !paged || !(kyrgyz || own))) {
             show(this, search, task);
             return;
         }
