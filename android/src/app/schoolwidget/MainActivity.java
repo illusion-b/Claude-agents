@@ -59,8 +59,8 @@ public class MainActivity extends Activity {
             }
         });
         page.addView(diary);
-        heading("Вид");
-        buildFrameButton();
+        heading("Цвета виджета");
+        for (Store.Part p : Store.Part.values()) buildColorButton(p);
         heading("Расписание");
         schedule = new LinearLayout(this);
         schedule.setOrientation(LinearLayout.VERTICAL);
@@ -129,21 +129,20 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void buildFrameButton() {
+    private void buildColorButton(final Store.Part part) {
         final Button b = new Button(this);
-        b.setText("Фон виджета: " + Store.FRAME_NAMES[store.frame()]);
-        b.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                new AlertDialog.Builder(MainActivity.this).setTitle("Фон виджета")
-                        .setSingleChoiceItems(Store.FRAME_NAMES, store.frame(), new DialogInterface.OnClickListener() {
-                            @Override public void onClick(DialogInterface d, int which) {
-                                store.setFrame(which);
-                                b.setText("Фон виджета: " + Store.FRAME_NAMES[which]);
-                                DiaryWidget.refresh(MainActivity.this);
-                                d.dismiss();
-                            }
-                        }).show();
+        b.setText(part.label);
+        final Runnable swatch = new Runnable() {
+            @Override public void run() {
+                android.graphics.drawable.Drawable d = ColorDialog.round(store.color(part), getResources().getDisplayMetrics().density);
+                d.setBounds(0, 0, dp(28), dp(28));
+                b.setCompoundDrawables(d, null, null, null);
+                DiaryWidget.refresh(MainActivity.this);
             }
+        };
+        swatch.run();
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { ColorDialog.show(MainActivity.this, store, part, swatch); }
         });
         page.addView(b);
     }

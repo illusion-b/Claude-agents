@@ -8,7 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.View;
+import android.graphics.Color;
 import android.widget.RemoteViews;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -91,10 +91,8 @@ public class DiaryWidget extends AppWidgetProvider {
         Calendar now = Calendar.getInstance();
         Store store = new Store(c);
         int offset = store.offset(now);
-        int frame = Store.FRAME_COLORS[store.frame()];
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
-        v.setViewVisibility(R.id.frame, frame == 0 ? View.GONE : View.VISIBLE);
-        v.setInt(R.id.frame, "setColorFilter", frame);
+        paint(v, store);
         v.setTextViewText(R.id.title, title(Plan.plus(now, offset), offset));
         v.setTextViewText(R.id.weather, Weather.degrees(c));
         v.setTextViewText(R.id.sky, Weather.sky(c, now.getTimeInMillis()));
@@ -106,6 +104,33 @@ public class DiaryWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.next, move(c, 2, 1));
         Rows.fill(c, v, store, Plan.plus(now, offset), widthDp - BESIDE_TEXT, heightDp - AROUND_ROWS);
         return v;
+    }
+
+    private static void paint(RemoteViews v, Store s) {
+        fill(v, R.id.frame, s.color(Store.Part.FRAME));
+        int[] panels = {R.id.panel1, R.id.panel2};
+        for (int p : panels) {
+            boolean own = s.hasColor(Store.Part.PANEL);
+            v.setImageViewResource(p, own ? R.drawable.panel_flat : R.drawable.panel);
+            // A transparent filter leaves the standard shading as it is.
+            if (own) fill(v, p, s.color(Store.Part.PANEL));
+            else {
+                v.setInt(p, "setColorFilter", 0);
+                v.setInt(p, "setImageAlpha", 255);
+            }
+        }
+        int[] accent = {R.id.weekday, R.id.title};
+        int[] text = {R.id.number, R.id.clock, R.id.weather, R.id.prev, R.id.next};
+        int[] soft = {R.id.sky, R.id.empty};
+        for (int id : accent) v.setTextColor(id, s.color(Store.Part.ACCENT));
+        for (int id : text) v.setTextColor(id, s.color(Store.Part.TEXT));
+        for (int id : soft) v.setTextColor(id, s.color(Store.Part.SOFT));
+    }
+
+    /** The filter paints over the picture, so how see-through it is has to be set apart. */
+    private static void fill(RemoteViews v, int id, int color) {
+        v.setInt(id, "setColorFilter", color | 0xFF000000);
+        v.setInt(id, "setImageAlpha", Color.alpha(color));
     }
 
     private static PendingIntent move(Context c, int code, int by) {

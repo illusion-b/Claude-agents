@@ -58,20 +58,20 @@ final class Rows {
                 Plan.Lesson l = (Plan.Lesson) o;
                 String lead = l.time.isEmpty() ? "•" : l.time;
                 if (!known || given.contains(l.name.toLowerCase())) {
-                    widget.addView(R.id.rows, row(c, lead, l.name, size, lines));
+                    widget.addView(R.id.rows, row(c, store, lead, l.name, size, lines));
                 } else if (ownLine) {
-                    widget.addView(R.id.rows, row(c, lead, l.name, size, lines));
-                    RemoteViews v = row(c, "", NONE, size, 1);
-                    v.setTextColor(R.id.text, c.getColor(R.color.soft));
+                    widget.addView(R.id.rows, row(c, store, lead, l.name, size, lines));
+                    RemoteViews v = row(c, store, "", NONE, size, 1);
+                    v.setTextColor(R.id.text, store.color(Store.Part.SOFT));
                     widget.addView(R.id.rows, v);
                 } else {
-                    widget.addView(R.id.rows, beside(c, lead, l.name, size, textDp));
+                    widget.addView(R.id.rows, beside(c, store, lead, l.name, size, textDp));
                 }
             } else {
                 Store.Task t = (Store.Task) o;
                 String text = i < own || t.subject.isEmpty() ? t.text : t.subject + ": " + t.text;
-                RemoteViews v = row(c, t.done ? "☑" : "☐", text.replace('\n', ' '), size, lines);
-                v.setTextColor(R.id.text, c.getColor(R.color.soft));
+                RemoteViews v = row(c, store, t.done ? "☑" : "☐", text.replace('\n', ' '), size, lines);
+                v.setTextColor(R.id.text, store.color(Store.Part.SOFT));
                 v.setInt(R.id.text, "setPaintFlags", Paint.ANTI_ALIAS_FLAG | (t.done ? Paint.STRIKE_THRU_TEXT_FLAG : 0));
                 v.setOnClickPendingIntent(R.id.row, PendingIntent.getBroadcast(c, 3,
                         new Intent(c, DiaryWidget.class).setAction(DiaryWidget.TOGGLE)
@@ -83,23 +83,25 @@ final class Rows {
     }
 
     /** "Алгебра  не указано" on one line, with smaller type if the name is long. */
-    private static RemoteViews beside(Context c, String lead, String name, float size, int textDp) {
+    private static RemoteViews beside(Context c, Store store, String lead, String name, float size, int textDp) {
         SpannableString s = new SpannableString(name + "  " + NONE);
         int from = name.length() + 2;
         s.setSpan(new RelativeSizeSpan(NONE_SIZE), from, s.length(), 0);
-        s.setSpan(new ForegroundColorSpan(c.getColor(R.color.soft)), from, s.length(), 0);
+        s.setSpan(new ForegroundColorSpan(store.color(Store.Part.SOFT)), from, s.length(), 0);
         Paint p = new Paint();
         p.setTextSize(100);
         float per = (p.measureText(name + "  ") + p.measureText(NONE) * NONE_SIZE) / 100;
         float fit = Math.max(MIN_TEXT, Math.min(size, textDp * 0.96f / per));
-        RemoteViews v = row(c, lead, s, size, 1);
+        RemoteViews v = row(c, store, lead, s, size, 1);
         v.setTextViewTextSize(R.id.text, TypedValue.COMPLEX_UNIT_DIP, fit);
         return v;
     }
 
-    private static RemoteViews row(Context c, String lead, CharSequence text, float size, int lines) {
+    private static RemoteViews row(Context c, Store store, String lead, CharSequence text, float size, int lines) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.row);
         v.setTextViewText(R.id.lead, lead);
+        v.setTextColor(R.id.lead, store.color(Store.Part.ACCENT));
+        v.setTextColor(R.id.text, store.color(Store.Part.TEXT));
         v.setTextViewText(R.id.text, text);
         v.setTextViewTextSize(R.id.lead, TypedValue.COMPLEX_UNIT_DIP, size);
         v.setTextViewTextSize(R.id.text, TypedValue.COMPLEX_UNIT_DIP, size);

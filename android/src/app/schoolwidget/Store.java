@@ -57,10 +57,27 @@ final class Store {
                 + "18:25-19:00 ИРР",
         "", ""};
 
-    static final String[] FRAME_NAMES = {"Без фона", "Белый", "Серый", "Чёрный", "Зелёный", "Синий", "Голубой",
-        "Фиолетовый", "Розовый", "Красный", "Оранжевый", "Жёлтый"};
-    /** 0 is no frame. */
-    static final int[] FRAME_COLORS = {0, 0xFFD5DADF, 0xFF6B7278, 0xFF000000, 0xFF7CB518, 0xFF1F5FD0, 0xFF4CC3F0,
+    /** The parts of the widget that have a color of their own. */
+    enum Part {
+        FRAME("Фон", 0xFFD5DADF, true),
+        PANEL("Плитки", 0xFF1C1D1F, true),
+        ACCENT("День недели и время уроков", 0xFFB6E84A, false),
+        TEXT("Число, часы и уроки", 0xFFFFFFFF, false),
+        SOFT("Домашка и подписи", 0xFFB4BAC0, false);
+
+        final String label;
+        final int standard;
+        final boolean seeThrough;
+
+        Part(String label, int standard, boolean seeThrough) {
+            this.label = label;
+            this.standard = standard;
+            this.seeThrough = seeThrough;
+        }
+    }
+
+    /** What earlier versions offered for the frame, by index. 0 is no frame. */
+    private static final int[] FRAME_COLORS = {0, 0xFFD5DADF, 0xFF6B7278, 0xFF000000, 0xFF7CB518, 0xFF1F5FD0, 0xFF4CC3F0,
         0xFF7A3FD0, 0xFFF06AA8, 0xFFD22F2F, 0xFFF27A1A, 0xFFF5CB2E};
 
     private final SharedPreferences prefs;
@@ -154,9 +171,19 @@ final class Store {
         return w;
     }
 
-    int frame() { return prefs.getInt("frame", 1); }
+    boolean hasColor(Part p) { return prefs.contains("color" + p); }
 
-    void setFrame(int index) { prefs.edit().putInt("frame", index).commit(); }
+    int color(Part p) {
+        return prefs.getInt("color" + p, p == Part.FRAME ? FRAME_COLORS[prefs.getInt("frame", 1)] : p.standard);
+    }
+
+    void setColor(Part p, int color) { prefs.edit().putInt("color" + p, color).commit(); }
+
+    void resetColor(Part p) {
+        SharedPreferences.Editor e = prefs.edit().remove("color" + p);
+        if (p == Part.FRAME) e.remove("frame");
+        e.commit();
+    }
 
     void setDay(int day, String text) { prefs.edit().putString("day" + day, text).commit(); }
 
